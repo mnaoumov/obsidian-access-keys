@@ -1,0 +1,23 @@
+# Access Keys
+
+Follow the shared Obsidian workspace conventions.
+
+## Architecture
+
+- `src/access-keys/key-matcher.ts` is pure: Alt+key on Windows and Linux, Ctrl+Option+key on macOS (Chromium's `accesskey` chord), read from `event.code` so any keyboard layout and the characters Option produces still name the Latin key. AltGr (Ctrl+Alt on Windows) is never an access key.
+- `src/access-keys/letter-assignment.ts` is pure: the explicit `accesskey` attribute, then the first letter of the label, a later word's first letter, any letter, a digit. Each rule runs over every control before the next.
+- `src/access-keys/controls.ts` collects the controls under a root (buttons, `.clickable-icon`, `.menu-item`, Obsidian toggles, inputs, selects, text areas), skipping disabled ones, hidden ones, editor widgets and the hidden checkbox inside a toggle. A control in a settings row is labelled by the row's name.
+- `src/access-keys/scope-root.ts` picks the root: the topmost `.menu`, else the topmost `.modal-container`, else the focused `.workspace-leaf` or `.popover`, else the active leaf.
+- `src/access-keys/activation.ts` clicks a button, toggle or checkbox, focuses a field (selecting its text), a slider, or a dropdown (opening it with `showPicker`); a key shared by several controls cycles the focus.
+- `src/access-keys/access-keys-component.ts` listens on every window (`forEachWindow`) in the capture phase. Obsidian's keymap listener was registered first, so a key it handled arrives `defaultPrevented` and is left alone. In the workspace, every key bound to an access-key chord in `app.hotkeyManager.bakedHotkeys` is reserved, so a hotkey always wins.
+- `src/access-keys/access-key-hints.ts` draws the hints in one fixed, click-through layer while the modifier is held; release, a click, a blur or any other key removes it.
+
+## Why these choices
+
+- Obsidian's modal `Scope` has no parent, and a menu's scope does not include the hotkey manager, so user hotkeys never fire while a modal or menu is open: Alt+letter is free there. Only the workspace needs the hotkey reservation.
+- Hints are shown only while the modifier is held. An always-on mode would need a `MutationObserver` over every open view; it was left out of the first cut.
+- A `&OK` label marker was left out: the plugin reads the rendered DOM, where such a marker would be shown to the user. Authors fix a letter with the standard `accesskey` attribute.
+
+## Validation
+
+The standard gate and the no-app demo-vault coverage suite. The desktop integration suite and the demo-vault button suite need a real Obsidian.

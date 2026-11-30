@@ -1,0 +1,193 @@
+import type { App } from 'obsidian';
+
+import { forEachWindow } from '@mnaoumov/obsidian-lib/components/all-windows-event-component';
+import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
+
+import type { PluginSettings } from '../plugin-settings.ts';
+import type { AssignedAccessKeyControl } from './activation.ts';
+import type { AccessKeyScope } from './scope-root.ts';
+
+import { AccessKeyHints } from './access-key-hints.ts';
+import { activateAccessKey } from './activation.ts';
+import { collectAccessKeyControls } from './controls.ts';
+import { getHotkeyBoundAccessKeys } from './hotkey-keys.ts';
+import {
+  getAccessKeyFromEvent,
+  isAccessKeyModifierPress,
+  isAccessKeyModifierRelease
+} from './key-matcher.ts';
+import {
+  assignAccessKeys,
+  parseReservedKeys
+} from './letter-assignment.ts';
+import { findAccessKeyScope } from './scope-root.ts';
+
+interface AccessKeysComponentConstructorParams {
+  readonly app: App;
+  readonly getSettings: () => PluginSettings;
+  readonly isMacOS: boolean;
+  readonly isVisible: (element: HTMLElement) => boolean;
+}
+
+/**
+ * Listens for the access-key chord in every window, shows the hints while its modifier is held, and acts on the
+ * control a key names.
+ *
+ * The listener runs in the capture phase on the window, after Obsidian's own keymap listener, which was registered
+ * first. So a key Obsidian has already handled, such as a hotkey, arrives with `defaultPrevented` set and is left
+ * alone.
+ */
+export class AccessKeysComponent extends ComponentEx {
+  private readonly app: App;
+  private readonly getSettings: () => PluginSettings;
+  private readonly hints = new AccessKeyHints();
+  private readonly isMacOS: boolean;
+  private readonly isVisible: (element: HTMLElement) => boolean;
+
+  public constructor(params: AccessKeysComponentConstructorParams) {
+    super();
+    this.app = params.app;
+    this.getSettings = params.getSettings;
+    this.isMacOS = params.isMacOS;
+    this.isVisible = params.isVisible;
+  }
+
+  /**
+   * Lists the controls in a scope with the keys they get.
+   *
+   * @param scope - The scope.
+   * @returns The controls that got a key, in document order.
+   */
+  public getAssignedControls(scope: AccessKeyScope): AssignedAccessKeyControl[] {
+    const controls = collectAccessKeyControls(scope.root, this.isVisible);
+    const reservedKeys = parseReservedKeys(this.getSettings().reservedKeys);
+    if (scope.area === 'workspace') {
+      for (const key of this.getHotkeyBoundKeys()) {
+        reservedKeys.add(key);
+      }
+    }
+    const assignedControls: AssignedAccessKeyControl[] = [];
+    for (const { candidate, key } of assignAccessKeys({ candidates: controls, reservedKeys })) {
+      if (key !== null) {
+        assignedControls.push({ ...candidate, key });
+      }
+    }
+    return assignedControls;
+  }
+
+  /**
+   * Handles a key press in a window.
+   *
+   * @param $event - The keyboard event.
+   * @param doc - The document of the window it was pressed in.
+   */
+  public handleKeyDown($event: KeyboardEvent, doc: Document): void {
+    if ($event.defaultPrevented) {
+      this.hints.hide();
+      return;
+    }
+
+    if (isAccessKeyModifierPress($event, this.isMacOS)) {
+      this.showHints(doc, $event.repeat);
+      return;
+    }
+
+    const key = getAccessKeyFromEvent($event, this.isMacOS);
+    this.hints.hide();
+    if (key === null) {
+      return;
+    }
+
+    const scope = this.findScope(doc);
+    if (scope === null) {
+      return;
+    }
+
+    const control = activateAccessKey({ activeElement: doc.activeElement, controls: this.getAssignedControls(scope), key });
+    if (control === null) {
+      return;
+    }
+
+    $event.preventDefault();
+    $event.stopPropagation();
+  }
+
+  /**
+   * Handles a key release in a window.
+   *
+   * @param $event - The keyboard event.
+   */
+  public handleKeyUp($event: KeyboardEvent): void {
+    if (isAccessKeyModifierRelease($event, this.isMacOS)) {
+      this.hints.hide();
+    }
+  }
+
+  public override onload(): void {
+    super.onload();
+    forEachWindow({
+      app: this.app,
+      callback: (win) => this.attachToWindow(win),
+      component: this
+    });
+    this.register(() => {
+      this.hints.hide();
+    });
+  }
+
+  private attachToWindow(win: Window): () => void {
+    const onKeyDown = ($event: KeyboardEvent): void => {
+      this.handleKeyDown($event, win.document);
+    };
+    const onKeyUp = ($event: KeyboardEvent): void => {
+      this.handleKeyUp($event);
+    };
+    const onHide = (): void => {
+      this.hints.hide();
+    };
+    win.addEventListener('keydown', onKeyDown, { capture: true });
+    win.addEventListener('keyup', onKeyUp, { capture: true });
+    win.addEventListener('blur', onHide);
+    win.addEventListener('mousedown', onHide, { capture: true });
+    return () => {
+      win.removeEventListener('keydown', onKeyDown, { capture: true });
+      win.removeEventListener('keyup', onKeyUp, { capture: true });
+      win.removeEventListener('blur', onHide);
+      win.removeEventListener('mousedown', onHide, { capture: true });
+    };
+  }
+
+  private findScope(doc: Document): AccessKeyScope | null {
+    const scope = findAccessKeyScope(doc);
+    if (scope === null) {
+      return null;
+    }
+    const settings = this.getSettings();
+    const isEnabled = {
+      menu: settings.shouldEnableInMenus,
+      modal: settings.shouldEnableInModals,
+      workspace: settings.shouldEnableInWorkspace
+    }[scope.area];
+    return isEnabled ? scope : null;
+  }
+
+  private getHotkeyBoundKeys(): Set<string> {
+    const hotkeyManager = this.app.hotkeyManager;
+    if (!hotkeyManager.baked) {
+      hotkeyManager.bake();
+    }
+    return getHotkeyBoundAccessKeys(hotkeyManager.bakedHotkeys, this.isMacOS);
+  }
+
+  private showHints(doc: Document, isRepeat: boolean): void {
+    if (isRepeat && this.hints.isShown) {
+      return;
+    }
+    const scope = this.getSettings().shouldShowHints ? this.findScope(doc) : null;
+    if (scope === null) {
+      this.hints.hide();
+      return;
+    }
+    this.hints.show(doc, this.getAssignedControls(scope));
+  }
+}

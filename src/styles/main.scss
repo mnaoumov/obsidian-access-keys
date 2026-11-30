@@ -1,0 +1,28 @@
+/**
+ * See default library styles: https://github.com/mnaoumov/obsidian-lib/blob/main/src/styles/main.scss
+ * See available library css classes: https://github.com/mnaoumov/obsidian-lib/blob/main/src/css-class.ts
+ */
+
+/* The badge layer the access-key hints are drawn in. It never takes a click, so the controls under it stay usable. */
+.access-keys-hints {
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: var(--layer-tooltip);
+}
+
+/* One badge, placed at its control's top-left corner through the two custom properties set per badge. */
+.access-keys-hint {
+  background-color: var(--interactive-accent);
+  border-radius: var(--radius-s);
+  color: var(--text-on-accent);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-bold);
+  left: var(--access-keys-hint-left);
+  line-height: 1.2;
+  padding: 0 0.3em;
+  position: absolute;
+  text-decoration: underline;
+  top: var(--access-keys-hint-top);
+}

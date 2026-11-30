@@ -1,0 +1,191 @@
+import type { HotkeyManager } from '@obsidian-typings/obsidian-public-latest';
+import type { App as AppOriginal } from 'obsidian';
+
+import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
+import { App } from 'obsidian-test-mocks/obsidian';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest';
+
+import { PluginSettings } from '../plugin-settings.ts';
+import { setBodyHtml } from '../test-helpers/set-body-html.test.helper.ts';
+import { AccessKeysComponent } from './access-keys-component.ts';
+
+interface Setup {
+  readonly bake: ReturnType<typeof vi.fn>;
+  readonly component: AccessKeysComponent;
+  readonly settings: PluginSettings;
+}
+
+let setup: Setup;
+
+function createSetup(isMacOS = false): Setup {
+  const app: AppOriginal = App.createConfigured__().asOriginalType__();
+  const hotkeyManager = strictProxy<HotkeyManager>({
+    bake(): void {
+      hotkeyManager.baked = true;
+    },
+    baked: false,
+    bakedHotkeys: [{ key: 'M', modifiers: 'Alt' }]
+  });
+  const bake = vi.spyOn(hotkeyManager, 'bake');
+  app.hotkeyManager = hotkeyManager;
+  const settings = new PluginSettings();
+  const component = new AccessKeysComponent({
+    app,
+    getSettings: (): PluginSettings => settings,
+    isMacOS,
+    isVisible: (): boolean => true
+  });
+  component.load();
+  return { bake, component, settings };
+}
+
+function hintCount(): number {
+  return document.querySelectorAll('.access-keys-hint').length;
+}
+
+function press(init: KeyboardEventInit, type: 'keydown' | 'keyup' = 'keydown'): KeyboardEvent {
+  const $event = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+  window.dispatchEvent($event);
+  return $event;
+}
+
+beforeEach(() => {
+  setup = createSetup();
+});
+
+afterEach(() => {
+  setup.component.unload();
+  document.body.replaceChildren();
+});
+
+describe('AccessKeysComponent', () => {
+  it('clicks the modal button whose key is pressed, and swallows the key', () => {
+    setBodyHtml('<div class="modal-container"><div class="modal"><button id="ok">OK</button><button id="cancel">Cancel</button></div></div>');
+    const onClick = vi.fn();
+    document.querySelector('#cancel')?.addEventListener('click', onClick);
+    const $event = press({ altKey: true, code: 'KeyC', key: 'c' });
+    expect(onClick).toHaveBeenCalledOnce();
+    expect($event.defaultPrevented).toBe(true);
+  });
+
+  it('leaves a key no control has, and a key Obsidian already handled', () => {
+    setBodyHtml('<div class="menu"><div class="menu-item"><div class="menu-item-title">Rename</div></div></div>');
+    const onClick = vi.fn();
+    document.querySelector('.menu-item')?.addEventListener('click', onClick);
+    expect(press({ altKey: true, code: 'KeyZ', key: 'z' }).defaultPrevented).toBe(false);
+
+    const handled = new KeyboardEvent('keydown', { altKey: true, cancelable: true, code: 'KeyR', key: 'r' });
+    handled.preventDefault();
+    window.dispatchEvent(handled);
+    expect(onClick).not.toHaveBeenCalled();
+
+    press({ altKey: true, code: 'KeyR', key: 'r' });
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('ignores keys that are not access keys and areas that are turned off', () => {
+    setBodyHtml('<div class="menu"><div class="menu-item">Rename</div></div>');
+    const onClick = vi.fn();
+    document.querySelector('.menu-item')?.addEventListener('click', onClick);
+    press({ code: 'KeyR', key: 'r' });
+    setup.settings.shouldEnableInMenus = false;
+    press({ altKey: true, code: 'KeyR', key: 'r' });
+    expect(onClick).not.toHaveBeenCalled();
+
+    document.body.replaceChildren();
+    expect(press({ altKey: true, code: 'KeyR', key: 'r' }).defaultPrevented).toBe(false);
+  });
+
+  it('keeps a hotkey\'s key from the workspace, but not from a modal', () => {
+    setBodyHtml('<div class="workspace-leaf mod-active"><button id="more">More</button><button id="menu">Menu</button></div>');
+    const scope = { area: 'workspace' as const, root: document.querySelector<HTMLElement>('.workspace-leaf') ?? document.body };
+    expect(setup.component.getAssignedControls(scope).map((control) => control.key)).toStrictEqual(['o', 'e']);
+    expect(setup.component.getAssignedControls({ ...scope, area: 'modal' }).map((control) => control.key)).toStrictEqual(['m', 'e']);
+    expect(setup.bake).toHaveBeenCalledOnce();
+
+    setup.component.getAssignedControls(scope);
+    expect(setup.bake).toHaveBeenCalledOnce();
+  });
+
+  it('honours the reserved keys', () => {
+    setup.settings.reservedKeys = 'o';
+    setBodyHtml('<div class="modal-container"><div class="modal"><button>OK</button></div></div>');
+    const root = document.querySelector<HTMLElement>('.modal') ?? document.body;
+    expect(setup.component.getAssignedControls({ area: 'modal', root }).map((control) => control.key)).toStrictEqual(['k']);
+
+    setup.settings.reservedKeys = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    expect(setup.component.getAssignedControls({ area: 'modal', root })).toStrictEqual([]);
+  });
+
+  it('shows the hints while Alt is held and hides them on release, a click, a blur or another key', () => {
+    setBodyHtml('<div class="modal-container"><div class="modal"><button>OK</button></div></div>');
+
+    press({ altKey: true, key: 'Alt' });
+    expect(hintCount()).toBe(1);
+    press({ altKey: true, key: 'Alt', repeat: true });
+    expect(hintCount()).toBe(1);
+    press({ key: 'Alt' }, 'keyup');
+    expect(hintCount()).toBe(0);
+
+    press({ altKey: true, key: 'Alt' });
+    window.dispatchEvent(new MouseEvent('mousedown'));
+    expect(hintCount()).toBe(0);
+
+    press({ altKey: true, key: 'Alt' });
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(hintCount()).toBe(0);
+
+    press({ altKey: true, key: 'Alt' });
+    press({ key: 'a' }, 'keyup');
+    expect(hintCount()).toBe(1);
+    press({ altKey: true, code: 'KeyZ', key: 'z' });
+    expect(hintCount()).toBe(0);
+
+    press({ altKey: true, key: 'Alt' });
+    const handled = new KeyboardEvent('keydown', { cancelable: true, key: 'x' });
+    handled.preventDefault();
+    window.dispatchEvent(handled);
+    expect(hintCount()).toBe(0);
+  });
+
+  it('shows no hints when they are turned off or there is nothing to act on', () => {
+    setup.settings.shouldShowHints = false;
+    setBodyHtml('<div class="modal-container"><div class="modal"><button>OK</button></div></div>');
+    press({ altKey: true, key: 'Alt' });
+    expect(document.querySelector('.access-keys-hint')).toBeNull();
+
+    setup.settings.shouldShowHints = true;
+    document.body.replaceChildren();
+    press({ altKey: true, key: 'Alt' });
+    expect(document.querySelector('.access-keys-hint')).toBeNull();
+  });
+
+  it('removes its hints and listeners on unload', () => {
+    setBodyHtml('<div class="modal-container"><div class="modal"><button>OK</button></div></div>');
+    press({ altKey: true, key: 'Alt' });
+    setup.component.unload();
+    expect(document.querySelector('.access-keys-hint')).toBeNull();
+    press({ altKey: true, key: 'Alt' });
+    expect(document.querySelector('.access-keys-hint')).toBeNull();
+  });
+
+  it('uses Ctrl+Option on macOS', () => {
+    setup.component.unload();
+    setup = createSetup(true);
+    setBodyHtml('<div class="modal-container"><div class="modal"><button id="ok">OK</button></div></div>');
+    const onClick = vi.fn();
+    document.querySelector('#ok')?.addEventListener('click', onClick);
+    press({ altKey: true, code: 'KeyO', key: 'ø' });
+    expect(onClick).not.toHaveBeenCalled();
+    press({ altKey: true, code: 'KeyO', ctrlKey: true, key: 'ø' });
+    expect(onClick).toHaveBeenCalledOnce();
+    press({ key: 'Control' }, 'keyup');
+  });
+});

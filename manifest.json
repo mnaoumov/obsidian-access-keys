@@ -1,0 +1,11 @@
+{
+  "author": "mnaoumov",
+  "authorUrl": "https://github.com/mnaoumov/",
+  "description": "Activates buttons, toggles, dropdowns and fields with Alt+letter access keys, in modals, menus and the workspace.",
+  "fundingUrl": "https://www.buymeacoffee.com/mnaoumov",
+  "id": "access-keys",
+  "isDesktopOnly": true,
+  "minAppVersion": "1.15.1",
+  "name": "Access Keys",
+  "version": "0.0.0"
+}
