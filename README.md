@@ -6,6 +6,19 @@ Gives Obsidian the keyboard access keys desktop dialogs have always had. Hold `A
 
 Letters are chosen the Windows way, from each control's label, so a dialog gets the same letters every time it opens, and they work with any keyboard layout.
 
+<!-- markdownlint-disable MD033 -->
+
+<a href="https://github.com/mnaoumov/obsidian-access-keys/blob/HEAD/images/screenshots/screenshot-desktop-1.png"><img src="images/screenshots/screenshot-desktop-1.png" alt="Alt held in Settings: each toggle and field of the plugin's tab shows its letter" width="600"></a>
+
+<details>
+<summary>More screenshots</summary>
+
+<a href="https://github.com/mnaoumov/obsidian-access-keys/blob/HEAD/images/screenshots/screenshot-desktop-2.png"><img src="images/screenshots/screenshot-desktop-2.png" alt="Alt held over a file menu: each item shows the letter that chooses it" width="600"></a>
+
+</details>
+
+<!-- markdownlint-enable MD033 -->
+
 ## Demo vault
 
 **The documentation is a demo vault.** Every feature has a note that explains what it does and why you would want it, with a button you can press to watch it happen.

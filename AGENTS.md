@@ -20,4 +20,13 @@ Follow the shared Obsidian workspace conventions.
 
 ## Validation
 
-The standard gate and the no-app demo-vault coverage suite. The desktop integration suite and the demo-vault button suite need a real Obsidian.
+The standard gate and the no-app demo-vault coverage suite. The desktop integration suite (`src/access-keys.desktop.integration.test.ts`: hints, a modal, a menu, a workspace hotkey) and the demo-vault button suite need a real Obsidian; the demo-vault suite also needs `CodeScript Toolkit` in `demo-vault/.obsidian/plugins/`, which opening `demo-vault/` in Obsidian once installs.
+
+A release runs the no-app and demo-vault suites but not `test:integration:desktop`, so run it by hand. `npm run capture:screenshots` rewrites `images/screenshots/`, which the README shows.
+
+What the harness cannot show:
+
+- Whether the dropdown list opened by `showPicker()` is drawn: in the harness's window even `Alt+Down`, Chromium's own way to open a dropdown, shows no list that a trusted `Down` key reaches. The test checks only that Chromium accepts the call.
+- The native window frame's menu bar, which needs a restart with the frame changed and a visible window.
+
+Holding `Alt` alone needs a bare `keyDown` through `webContents.sendInputEvent`, because `pressKey` always sends a whole press. Electron accelerator names apply to `pressKey`: `Down`, not `ArrowDown`, which is silently ignored.
