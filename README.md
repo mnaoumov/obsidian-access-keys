@@ -1,6 +1,6 @@
 # Access Keys
 
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/mnaoumov) [![GitHub release](https://img.shields.io/github/v/release/mnaoumov/obsidian-access-keys)](https://github.com/mnaoumov/obsidian-access-keys/releases) [![GitHub downloads](https://img.shields.io/github/downloads/mnaoumov/obsidian-access-keys/total)](https://github.com/mnaoumov/obsidian-access-keys/releases)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/mnaoumov) [![GitHub release](https://img.shields.io/github/v/release/mnaoumov/obsidian-access-keys)](https://github.com/mnaoumov/obsidian-access-keys/releases) [![GitHub downloads](https://img.shields.io/github/downloads/mnaoumov/obsidian-access-keys/total)](https://github.com/mnaoumov/obsidian-access-keys/releases) [![Minimum Obsidian version](https://img.shields.io/github/manifest-json/minAppVersion/mnaoumov/obsidian-access-keys?label=Obsidian)](https://github.com/mnaoumov/obsidian-access-keys/blob/main/manifest.json) [![CI](https://img.shields.io/github/actions/workflow/status/mnaoumov/obsidian-access-keys/ci.yml?branch=main&label=CI)](https://github.com/mnaoumov/obsidian-access-keys/actions/workflows/ci.yml) [![Coverage: 100%](https://img.shields.io/badge/coverage-100%25-brightgreen)](https://github.com/mnaoumov/obsidian-access-keys)
 
 Gives Obsidian the keyboard access keys desktop dialogs have always had. Hold `Alt` (`Ctrl+Option` on macOS) and every button, toggle, dropdown and field in reach shows a letter; press `Alt` and that letter to use the control, without the mouse and without tabbing through the dialog. It works in modals (Settings included), in menus, and in the focused pane, sidebar or popover, where any hotkey you bound to the same keys still wins.
 
@@ -54,7 +54,7 @@ Run `npm run check` to run release checks and reproduce the Community directory 
 
 By default, debug messages for this plugin (id: `access-keys`) are hidden.
 
-If you need to enable them refer to the [documentation](https://mnaoumov.dev/obsidian-lib/guides/debugging/).
+If you need to enable them, refer to the [documentation](https://mnaoumov.dev/obsidian-lib/guides/debugging/).
 
 ## Contributing
 
@@ -64,7 +64,7 @@ Contributions are welcome — see [CONTRIBUTING](./CONTRIBUTING.md) to get set u
 
 <!-- markdownlint-disable MD033 -->
 
-<a href="https://www.buymeacoffee.com/mnaoumov" target="_blank">Support this plugin</a>
+<a href="https://www.buymeacoffee.com/mnaoumov" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="60" width="217"></a>
 
 <!-- markdownlint-enable MD033 -->
 
