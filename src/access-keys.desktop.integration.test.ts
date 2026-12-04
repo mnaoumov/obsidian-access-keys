@@ -1,0 +1,337 @@
+import {
+  evalInObsidian,
+  pollInObsidian
+} from 'obsidian-integration-testing';
+import { getTemporaryVault } from 'obsidian-integration-testing/vitest-global-setup-plugin';
+import {
+  afterEach,
+  describe,
+  expect,
+  it
+} from 'vitest';
+
+// Isolation: `npx vitest run --project integration-tests:desktop src/access-keys.desktop.integration.test.ts`.
+//
+// Every key goes through Electron's `sendInputEvent`, so the plugin sees the same trusted events a real keyboard
+// produces. `pressKey` sends a whole press; holding the modifier on its own needs a bare `keyDown`, which
+// `sendModifier` sends through the same `sendInputEvent`.
+
+/**
+ * What the steps record, under one window namespace.
+ */
+/* eslint-disable typescript-dev-toolkit/readonly-interface-members -- The steps' callbacks write what they saw here. */
+interface AccessKeysTestState {
+  applyCount: number;
+  closeModal?: () => void;
+  discardCount: number;
+  hotkeyCount: number;
+  menuChoice: string;
+  pickerResult?: string;
+  theme: string;
+  wrapLines: boolean;
+}
+
+/**
+ * The renderer window with the test's namespace.
+ */
+interface AccessKeysTestWindow extends Window {
+  accessKeysTest?: AccessKeysTestState;
+}
+/* eslint-enable typescript-dev-toolkit/readonly-interface-members -- Only the two state types above are written. */
+
+/**
+ * What the modal shows at one moment.
+ */
+interface ModalState {
+  readonly activeTag: string;
+  readonly applyCount: number;
+  readonly discardCount: number;
+  readonly hints: readonly string[];
+  readonly pickerResult: string;
+  readonly theme: string;
+  readonly themeSelectValue: string;
+  readonly wrapLines: boolean;
+}
+
+const PLUGIN_ID = 'access-keys';
+const HOTKEY_COMMAND_ID = 'integration-test-hotkey';
+const POLL_TIMEOUT_IN_MILLISECONDS = 10_000;
+
+afterEach(async () => {
+  await releaseAccessKeyModifier();
+  await evalInObsidian({
+    callback({ app, commandId, pluginId }): void {
+      for (const menuEl of activeDocument.body.querySelectorAll(':scope > .menu')) {
+        menuEl.remove();
+      }
+      (activeWindow as AccessKeysTestWindow).accessKeysTest?.closeModal?.();
+      app.hotkeyManager.removeHotkeys(`${pluginId}:${commandId}`);
+      app.commands.removeCommand(`${pluginId}:${commandId}`);
+      delete (activeWindow as AccessKeysTestWindow).accessKeysTest;
+    },
+    input: { commandId: HOTKEY_COMMAND_ID, pluginId: PLUGIN_ID },
+    vaultPath: vaultPath()
+  });
+});
+
+describe('access keys', () => {
+  it('shows a hint per control while Alt is held, and acts on the control a key names in a modal', async () => {
+    await evalInObsidian({
+      callback({ app, obsidianModule }): void {
+        const state: AccessKeysTestState = { applyCount: 0, discardCount: 0, hotkeyCount: 0, menuChoice: '', theme: 'light', wrapLines: false };
+        (activeWindow as AccessKeysTestWindow).accessKeysTest = state;
+        const modal = new obsidianModule.Modal(app);
+        modal.setTitle('Demo form');
+        new obsidianModule.Setting(modal.contentEl).setName('Wrap lines').addToggle((toggle) => {
+          toggle.setValue(state.wrapLines).onChange((value) => {
+            state.wrapLines = value;
+          });
+        });
+        new obsidianModule.Setting(modal.contentEl).setName('Theme').addDropdown((dropdown) => {
+          dropdown.addOptions({ dark: 'Dark', light: 'Light', sepia: 'Sepia' }).setValue(state.theme).onChange((value) => {
+            state.theme = value;
+          });
+        });
+        new obsidianModule.Setting(modal.contentEl)
+          .addButton((button) => {
+            button.setButtonText('Apply').setCta().onClick(() => {
+              state.applyCount++;
+            });
+          })
+          .addButton((button) => {
+            button.setButtonText('Discard').onClick(() => {
+              state.discardCount++;
+            });
+          });
+        state.closeModal = (): void => {
+          modal.close();
+        };
+        modal.open();
+      },
+      input: {},
+      vaultPath: vaultPath()
+    });
+    await waitForModalState('the modal opened', (state) => state.themeSelectValue === 'light');
+
+    await holdAccessKeyModifier();
+    const held = await waitForModalState('the hints shown', (state) => state.hints.length > 0);
+    expect(held.hints).toEqual(expect.arrayContaining(['A', 'D', 'T', 'W']));
+    await releaseAccessKeyModifier();
+    await waitForModalState('the hints hidden', (state) => state.hints.length === 0);
+
+    await pressAccessKey('a');
+    expect(await waitForModalState('Alt+A clicked Apply', (state) => state.applyCount === 1)).toMatchObject({ discardCount: 0 });
+
+    await pressAccessKey('d');
+    await waitForModalState('Alt+D clicked Discard', (state) => state.discardCount === 1);
+
+    await pressAccessKey('w');
+    expect(await waitForModalState('Alt+W toggled Wrap lines', (state) => state.wrapLines)).toMatchObject({ applyCount: 1, discardCount: 1 });
+
+    // Alt+T focuses the dropdown and opens its list with `showPicker()`. The check is that Chromium accepts the call,
+    // Which it refuses without a user activation. Whether the list is then drawn cannot be seen here: in the harness's
+    // Window even Alt+Down, Chromium's own way to open a dropdown, shows no list that a trusted Down key reaches, so the
+    // List itself is checked by hand in a visible Obsidian.
+    await evalInObsidian({
+      callback(): void {
+        const original = HTMLSelectElement.prototype.showPicker;
+        HTMLSelectElement.prototype.showPicker = function showPicker(this: HTMLSelectElement): void {
+          const state = (activeWindow as AccessKeysTestWindow).accessKeysTest;
+          try {
+            original.call(this);
+            if (state) {
+              state.pickerResult = 'opened';
+            }
+          } catch (error) {
+            if (state) {
+              state.pickerResult = String(error);
+            }
+            throw error;
+          } finally {
+            HTMLSelectElement.prototype.showPicker = original;
+          }
+        };
+      },
+      input: {},
+      vaultPath: vaultPath()
+    });
+    await pressAccessKey('t');
+    const focused = await waitForModalState('Alt+T asked for the Theme list', (state) => state.activeTag === 'SELECT' && state.pickerResult !== '');
+    expect(focused.pickerResult).toBe('opened');
+  });
+
+  it('chooses a menu item by its key', async () => {
+    await evalInObsidian({
+      callback({ obsidianModule }): void {
+        const state: AccessKeysTestState = { applyCount: 0, discardCount: 0, hotkeyCount: 0, menuChoice: '', theme: '', wrapLines: false };
+        (activeWindow as AccessKeysTestWindow).accessKeysTest = state;
+        const menu = new obsidianModule.Menu();
+        for (const title of ['Copy path', 'Pin', 'Reveal in navigation']) {
+          menu.addItem((item) => {
+            item.setTitle(title).onClick(() => {
+              state.menuChoice = title;
+            });
+          });
+        }
+        menu.showAtPosition({ x: 200, y: 200 });
+      },
+      input: {},
+      vaultPath: vaultPath()
+    });
+    await pollInObsidian({
+      poll: () => activeDocument.body.querySelectorAll(':scope > .menu .menu-item').length,
+      timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+      timeoutMessage: 'the menu opened',
+      until: (count) => count === 3,
+      vaultPath: vaultPath()
+    });
+
+    await holdAccessKeyModifier();
+    const hints = await waitForHints('the menu hints', (keys) => keys.length === 3);
+    expect([...hints].sort()).toStrictEqual(['C', 'P', 'R']);
+    await releaseAccessKeyModifier();
+
+    await pressAccessKey('p');
+    const result = await pollInObsidian({
+      poll: () => (activeWindow as AccessKeysTestWindow).accessKeysTest?.menuChoice ?? '',
+      timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+      timeoutMessage: 'Alt+P chose Pin',
+      until: (choice) => choice !== '',
+      vaultPath: vaultPath()
+    });
+    expect(result).toBe('Pin');
+  });
+
+  it('lets a bound Alt+letter hotkey win in the workspace, and skips its letter', async () => {
+    await evalInObsidian({
+      async callback({ app }): Promise<void> {
+        const state: AccessKeysTestState = { applyCount: 0, discardCount: 0, hotkeyCount: 0, menuChoice: '', theme: '', wrapLines: false };
+        (activeWindow as AccessKeysTestWindow).accessKeysTest = state;
+        const file = app.vault.getFileByPath('Access keys.md') ?? await app.vault.create('Access keys.md', '# Access keys\n');
+        const leaf = app.workspace.getLeaf(false);
+        await leaf.openFile(file, { active: true, state: { mode: 'preview' } });
+        app.workspace.setActiveLeaf(leaf, { focus: true });
+      },
+      input: {},
+      vaultPath: vaultPath()
+    });
+
+    // The letters the active leaf's controls get with no hotkey in the way.
+    await holdAccessKeyModifier();
+    const before = await waitForHints('the workspace hints', (keys) => keys.length > 0);
+    await releaseAccessKeyModifier();
+    const letter = before.find((key) => /^[A-Z]$/u.test(key)) ?? '';
+    expect(letter).not.toBe('');
+    const key = letter.toLowerCase();
+
+    await evalInObsidian({
+      callback({ app, commandId, hotkeyKey, pluginId }): void {
+        const plugin = app.plugins.getPlugin(pluginId);
+        if (!plugin) {
+          throw new Error(`${pluginId} is not loaded.`);
+        }
+        plugin.addCommand({
+          callback: () => {
+            const state = (activeWindow as AccessKeysTestWindow).accessKeysTest;
+            if (state) {
+              state.hotkeyCount++;
+            }
+          },
+          id: commandId,
+          name: 'Integration test hotkey'
+        });
+        // Bound as the user's own hotkey, the way the Hotkeys settings tab binds one.
+        app.hotkeyManager.setHotkeys(`${pluginId}:${commandId}`, [{ key: hotkeyKey.toUpperCase(), modifiers: ['Alt'] }]);
+        app.hotkeyManager.bake();
+      },
+      input: { commandId: HOTKEY_COMMAND_ID, hotkeyKey: key, pluginId: PLUGIN_ID },
+      vaultPath: vaultPath()
+    });
+
+    await holdAccessKeyModifier();
+    const after = await waitForHints('the workspace hints with the hotkey bound', (keys) => keys.length > 0);
+    await releaseAccessKeyModifier();
+    expect(after).not.toContain(letter);
+
+    await pressAccessKey(key);
+    const result = await pollInObsidian({
+      poll: () => ({
+        hotkeyCount: (activeWindow as AccessKeysTestWindow).accessKeysTest?.hotkeyCount ?? 0,
+        isMenuOpen: activeDocument.body.querySelector(':scope > .menu') !== null,
+        isModalOpen: activeDocument.body.querySelector(':scope > .modal-container') !== null
+      }),
+      timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+      timeoutMessage: `Alt+${letter} ran the hotkey`,
+      until: (state) => state.hotkeyCount > 0,
+      vaultPath: vaultPath()
+    });
+    expect(result).toStrictEqual({ hotkeyCount: 1, isMenuOpen: false, isModalOpen: false });
+  });
+});
+
+async function holdAccessKeyModifier(): Promise<void> {
+  await sendModifier('keyDown');
+}
+
+async function pressAccessKey(key: string): Promise<void> {
+  await evalInObsidian({
+    async callback({ key: keyName, lib }): Promise<void> {
+      await lib.pressKey({ key: keyName, modifiers: ['Alt'] });
+    },
+    input: { key },
+    vaultPath: vaultPath()
+  });
+}
+
+function readModalStateInObsidian(): ModalState {
+  const state = (activeWindow as AccessKeysTestWindow).accessKeysTest;
+  return {
+    activeTag: activeDocument.activeElement?.tagName ?? '',
+    applyCount: state?.applyCount ?? 0,
+    discardCount: state?.discardCount ?? 0,
+    hints: [...activeDocument.body.querySelectorAll(':scope > .access-keys-hints > .access-keys-hint')].map((el) => el.textContent),
+    pickerResult: state?.pickerResult ?? '',
+    theme: state?.theme ?? '',
+    themeSelectValue: activeDocument.body.querySelector<HTMLSelectElement>(':scope .modal select')?.value ?? '',
+    wrapLines: state?.wrapLines ?? false
+  };
+}
+
+async function releaseAccessKeyModifier(): Promise<void> {
+  await sendModifier('keyUp');
+}
+
+async function sendModifier(type: 'keyDown' | 'keyUp'): Promise<void> {
+  await evalInObsidian({
+    callback({ type: eventType }): void {
+      // A bare Alt press or release: `pressKey` always sends a whole press, so it cannot hold the modifier down.
+      activeWindow.electron.remote.getCurrentWebContents().sendInputEvent({ keyCode: 'Alt', modifiers: eventType === 'keyDown' ? ['alt'] : [], type: eventType });
+    },
+    input: { type },
+    vaultPath: vaultPath()
+  });
+}
+
+function vaultPath(): string {
+  return getTemporaryVault().path;
+}
+
+async function waitForHints(step: string, isDone: (keys: readonly string[]) => boolean): Promise<string[]> {
+  return await pollInObsidian({
+    poll: () => [...activeDocument.body.querySelectorAll(':scope > .access-keys-hints > .access-keys-hint')].map((el) => el.textContent),
+    timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+    timeoutMessage: step,
+    until: isDone,
+    vaultPath: vaultPath()
+  });
+}
+
+async function waitForModalState(step: string, isDone: (state: ModalState) => boolean): Promise<ModalState> {
+  return await pollInObsidian({
+    poll: readModalStateInObsidian,
+    timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+    timeoutMessage: step,
+    until: isDone,
+    vaultPath: vaultPath()
+  });
+}
