@@ -1,6 +1,6 @@
 {
   "name": "access-keys",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Activates buttons, toggles, dropdowns and fields with Alt+letter access keys, in modals, menus and the workspace.",
   "type": "module",
   "main": "main.js",
