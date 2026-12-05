@@ -29,6 +29,20 @@
       "manualCheck": "The check reads the range declared by the @wdio/utils that obsidian-integration-testing reaches, nested under it when the project also has a newer wdio, which is what forces the override. When it moves to ^8 or later the override and this entry can go. Before lifting it, re-run the deepmergeCustom probe: @wdio/config passes a `mergeArrays` handler that reads `meta.key`, and that is the API 8.0.0 renamed.",
       "section": "overrides",
       "why": "Clears GHSA-ggr8-5vv4-36mx (stack exhaustion merging recursive object graphs), patched in 8.0.0. @wdio/utils declares ^7.0.3 up to 9.30, and obsidian-integration-testing pins webdriverio 9.27.0, so no direct bump reaches it and `npm audit fix --force` only offers a downgrade of obsidian-integration-testing to 1.1.2. The forced major is safe for these consumers: 8.0.0 breaks by renaming the mergeInfo system and aligning the customization shorthand, and both surfaces were measured to behave identically on 7.1.6 and 8.0.1 in the exact shapes the tree uses -- @wdio/config's `deepmergeCustom` with a `mergeArrays` handler reading `meta.key` and returning `utils.actions.defaultMerge`, and webdriver's `deepmergeCustom({ mergeArrays: false })`. A scan of the whole installed tree found no other binding than `deepmerge` and `deepmergeCustom`."
+    },
+    "glob": {
+      "check": "node -e \"const fs=require('node:fs');for(const p of ['@wdio/config','archiver-utils','linkinator'])console.log(JSON.parse(fs.readFileSync('node_modules/'+p+'/package.json','utf8')).dependencies.glob)\"",
+      "expect": "^10.2.2\n^10.0.0\n^13.0.0",
+      "manualCheck": "Remove the override when every consumer admits glob >=14.0.2. Re-run npm audit and the project gate.",
+      "section": "overrides",
+      "why": "Clears minimatch GHSA-c859-jr93-m5j4 (and glob GHSA-3g3m-2fjr-6pw4), which reach this tree only through glob 10 and 13: @wdio/config, archiver-utils, linkinator still declare those majors on their newest release, and minimatch has no 9.x or 10.x fix. glob 14 depends on minimatch ^11.0.2, so the lock resolves the patched 11.0.8 or later. Every consumer calls the retained glob, globSync or sync API."
+    },
+    "@microsoft/eslint-plugin-sdl": {
+      "check": "node -e \"const fs=require('node:fs');process.stdout.write(JSON.parse(fs.readFileSync('node_modules/eslint-plugin-obsidianmd/node_modules/@microsoft/eslint-plugin-sdl/package.json','utf8')).dependencies['eslint-plugin-n'])\"",
+      "expect": "17.10.3",
+      "manualCheck": "The check reads the eslint-plugin-n version @microsoft/eslint-plugin-sdl pins. When it is 17.22.0 or later the override and this entry can go.",
+      "section": "overrides",
+      "why": "Clears minimatch GHSA-c859-jr93-m5j4 (and GHSA-g3hv-75wg-m249): @microsoft/eslint-plugin-sdl 1.1.0, its newest release, exact-pins eslint-plugin-n 17.10.3, which depends on minimatch 9, and minimatch has no 9.x fix. eslint-plugin-n 17.24.0 is the same major and depends on no minimatch at all."
     }
   }
 }
