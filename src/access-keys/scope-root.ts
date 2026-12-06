@@ -44,6 +44,6 @@ export function findAccessKeyScope(doc: Document): AccessKeyScope | null {
   return root ? { area: 'workspace', root } : null;
 }
 
-function lastOf(elements: NodeListOf<HTMLElement>): HTMLElement | undefined {
-  return elements[elements.length - 1];
+function lastOf(elements: NodeListOf<HTMLElement>): HTMLElement | null {
+  return [...elements].at(-1) ?? null;
 }
