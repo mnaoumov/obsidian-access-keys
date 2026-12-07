@@ -26,7 +26,7 @@ Follow the shared Obsidian workspace conventions.
 
 The standard gate and the no-app demo-vault coverage suite. The desktop integration suite (`src/access-keys.desktop.integration.test.ts`: hints, a modal, a menu, a workspace hotkey) and the demo-vault button suite need a real Obsidian; the demo-vault suite also needs `CodeScript Toolkit` in `demo-vault/.obsidian/plugins/`, which opening `demo-vault/` in Obsidian once installs.
 
-A release runs the no-app and demo-vault suites but not `test:integration:desktop`, so run it by hand. `npm run capture:screenshots` rewrites `images/screenshots/`, which the README shows.
+A release runs the no-app and demo-vault suites but not `test:integration:desktop`, so run it by hand. `npm run capture:screenshots` rewrites `images/screenshots/`, which the README shows. `npm run capture:films` records the README hero film (`src/captures/confirm-dialog.desktop-capture.integration.test.ts`) and encodes it into `images/films/`; the film must end on the frame it began with, caption included, or the encoder refuses it.
 
 What the harness cannot show:
 
