@@ -2,6 +2,10 @@
 
 Follow the shared Obsidian workspace conventions.
 
+## The documentation site is the demo vault
+
+`https://mnaoumov.dev/obsidian-access-keys/` is built from `demo-vault/` by `npm run docs:build` (`buildPluginDocsSite` from `@mnaoumov/obsidian-dev-toolkit/docs-site/plugin-docs-site`, configured in `scripts/docs-site-config.ts`), and deployed by `.github/workflows/build-pages.yml` on each release or a dispatch on `main`. A numbered vault-root note becomes `guides/<slug>/` with its number dropped (`01 Modals.md` is `guides/modals/`), and `00 Start.md` is the home page. Renaming a numbered note therefore moves its URL, which the README links to. The generated pages under `docs/src/content/docs/` are gitignored.
+
 ## Architecture
 
 - `src/access-keys/key-matcher.ts` is pure: Alt+key on Windows and Linux, Ctrl+Option+key on macOS (Chromium's `accesskey` chord), read from `event.code` so any keyboard layout and the characters Option produces still name the Latin key. AltGr (Ctrl+Alt on Windows) is never an access key.
