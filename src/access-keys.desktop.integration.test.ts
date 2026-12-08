@@ -53,6 +53,15 @@ interface ModalState {
   readonly wrapLines: boolean;
 }
 
+/**
+ * A toggle row of the Settings tab at one moment.
+ */
+interface SettingsToggleRow {
+  readonly hints: readonly string[];
+  readonly isEnabled: boolean;
+  readonly name: string;
+}
+
 const PLUGIN_ID = 'access-keys';
 const HOTKEY_COMMAND_ID = 'integration-test-hotkey';
 const POLL_TIMEOUT_IN_MILLISECONDS = 10_000;
@@ -158,6 +167,57 @@ describe('access keys', () => {
     await pressAccessKey('t');
     const focused = await waitForModalState('Alt+T asked for the Theme list', (state) => state.activeTag === 'SELECT' && state.pickerResult !== '');
     expect(focused.pickerResult).toBe('opened');
+  });
+
+  it('draws one hint per Settings toggle, and the drawn letter flips that toggle', async () => {
+    await evalInObsidian({
+      callback({ app, pluginId }): void {
+        app.setting.open();
+        app.setting.openTabById(pluginId);
+        (activeWindow as AccessKeysTestWindow).accessKeysTest = {
+          applyCount: 0,
+          closeModal: (): void => {
+            app.setting.close();
+          },
+          discardCount: 0,
+          hotkeyCount: 0,
+          menuChoice: '',
+          theme: '',
+          wrapLines: false
+        };
+      },
+      input: { pluginId: PLUGIN_ID },
+      vaultPath: vaultPath()
+    });
+
+    await holdAccessKeyModifier();
+    const toggles = await pollInObsidian({
+      poll: readSettingsTogglesInObsidian,
+      timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+      timeoutMessage: 'the hints over the Settings toggles',
+      until: (rows) => rows.length >= 4 && rows.every((row) => row.hints.length > 0),
+      vaultPath: vaultPath()
+    });
+    await releaseAccessKeyModifier();
+    for (const row of toggles) {
+      expect(row.hints, `the ${row.name} toggle`).toHaveLength(1);
+    }
+    expect(toggles.find((row) => row.name === 'Modals')?.hints).toStrictEqual(['M']);
+
+    const menus = toggles.find((row) => row.name === 'Menus');
+    const letter = menus?.hints[0] ?? '';
+    expect(letter).not.toBe('');
+    await pressAccessKey(letter.toLowerCase());
+    const after = await pollInObsidian({
+      poll: readSettingsTogglesInObsidian,
+      timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+      timeoutMessage: `Alt+${letter} flipped the Menus toggle`,
+      until: (rows) => rows.find((row) => row.name === 'Menus')?.isEnabled !== menus?.isEnabled,
+      vaultPath: vaultPath()
+    });
+    expect(after.find((row) => row.name === 'Modals')?.isEnabled).toBe(toggles.find((row) => row.name === 'Modals')?.isEnabled);
+    // Put the setting back for the tests after this one.
+    await pressAccessKey(letter.toLowerCase());
   });
 
   it('chooses a menu item by its key', async () => {
@@ -295,6 +355,30 @@ function readModalStateInObsidian(): ModalState {
     themeSelectValue: activeDocument.body.querySelector<HTMLSelectElement>(':scope .modal select')?.value ?? '',
     wrapLines: state?.wrapLines ?? false
   };
+}
+
+/**
+ * Each toggle row of the open Settings tab, with the hints drawn on its toggle.
+ *
+ * @returns The rows.
+ */
+function readSettingsTogglesInObsidian(): SettingsToggleRow[] {
+  const hintEls = [...activeDocument.body.querySelectorAll<HTMLElement>(':scope > .access-keys-hints > .access-keys-hint')];
+  return [...activeDocument.body.querySelectorAll<HTMLElement>(':scope > .modal-container .vertical-tab-content .setting-item.mod-toggle')].map((rowEl) => {
+    const toggleEl = rowEl.querySelector<HTMLElement>('.checkbox-container');
+    const rect = toggleEl?.getBoundingClientRect();
+    const hints = rect
+      ? hintEls.filter((hintEl) =>
+        hintEl.style.getPropertyValue('--access-keys-hint-left') === `${String(rect.left)}px`
+        && hintEl.style.getPropertyValue('--access-keys-hint-top') === `${String(rect.top)}px`
+      ).map((hintEl) => hintEl.textContent)
+      : [];
+    return {
+      hints,
+      isEnabled: toggleEl?.classList.contains('is-enabled') ?? false,
+      name: rowEl.querySelector('.setting-item-name')?.textContent ?? ''
+    };
+  });
 }
 
 async function releaseAccessKeyModifier(): Promise<void> {
