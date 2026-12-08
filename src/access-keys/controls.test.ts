@@ -15,6 +15,23 @@ function render(html: string): HTMLElement {
   return root;
 }
 
+/**
+ * A settings row with a toggle, as obsidian-lib renders it: Obsidian's toggle and the validation overlay over it.
+ *
+ * @param name - The row's name.
+ * @returns The row's HTML.
+ */
+function toggleRow(name: string): string {
+  return `
+    <div class="setting-item mod-toggle">
+      <div class="setting-item-info"><div class="setting-item-name">${name}</div></div>
+      <div class="setting-item-control"><div class="setting-component-wrapper">
+        <label class="checkbox-container" tabindex="0"><input type="checkbox" tabindex="-1"></label>
+        <input tabindex="-1" class="overlay-validator">
+      </div></div>
+    </div>`;
+}
+
 describe('collectAccessKeyControls', () => {
   it('collects every kind of control with its label and explicit key, in document order', () => {
     const root = render(`
@@ -64,6 +81,27 @@ describe('collectAccessKeyControls', () => {
     `);
     const controls = collectAccessKeyControls(root, (element) => !element.classList.contains('hidden'));
     expect(controls.map((control) => control.label)).toStrictEqual(['Shown']);
+  });
+
+  it('collects one control per settings toggle, skipping the validation overlay laid over it', () => {
+    const root = render(`${toggleRow('Modals')}${toggleRow('Menus')}`);
+    const controls = collectAccessKeyControls(root, () => true);
+    expect(controls.map(({ kind, label }) => ({ kind, label }))).toStrictEqual([
+      { kind: 'toggle', label: 'Modals' },
+      { kind: 'toggle', label: 'Menus' }
+    ]);
+  });
+
+  it('skips a form field taken out of keyboard navigation, but keeps a button that is', () => {
+    const root = render(`
+      <input placeholder="Overlay" tabindex="-1">
+      <select tabindex="-1"><option>Hidden list</option></select>
+      <textarea placeholder="Hidden notes" tabindex="-1"></textarea>
+      <div class="clickable-icon" aria-label="Icon" tabindex="-1"></div>
+      <input placeholder="Name">
+    `);
+    const controls = collectAccessKeyControls(root, () => true);
+    expect(controls.map((control) => control.label)).toStrictEqual(['Icon', 'Name']);
   });
 });
 

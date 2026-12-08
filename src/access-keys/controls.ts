@@ -47,8 +47,9 @@ const BUTTON_INPUT_TYPES = new Set(['button', 'reset', 'submit']);
 /**
  * Collects the controls under a root, in document order.
  *
- * A control is skipped when it is disabled, hidden, inside the editor's text, or the hidden checkbox inside an
- * Obsidian toggle (the toggle itself is the control).
+ * A control is skipped when it is disabled, hidden, inside the editor's text, or a form field taken out of keyboard
+ * navigation with a negative `tabindex`, such as the hidden checkbox inside an Obsidian toggle (the toggle itself is
+ * the control) or the validation overlay obsidian-lib lays over a setting's control.
  *
  * @param root - The menu, modal or workspace leaf.
  * @param isVisible - Whether an element is shown; Obsidian's `isShown()` in the app.
@@ -125,5 +126,21 @@ function getInputKind(type: string): AccessKeyControlKind | null {
 }
 
 function isExcluded(element: HTMLElement): boolean {
-  return element.matches(':disabled, .is-disabled, [aria-disabled="true"]') || (element.closest('.cm-content') !== null) || (element.instanceOf(HTMLInputElement) && element.closest('.checkbox-container') !== null);
+  return element.matches(':disabled, .is-disabled, [aria-disabled="true"]') || (element.closest('.cm-content') !== null) || isOutOfTabOrder(element);
+}
+
+/**
+ * Whether a form field was taken out of keyboard navigation by its author.
+ *
+ * A field is focusable by default, so a negative `tabindex` on one says the user never types into it: the hidden
+ * checkbox inside an Obsidian toggle, or the validation overlay obsidian-lib lays over a setting's control. Such a
+ * field sits at the rect of a real control, so counting it would draw a second hint on that control and spend a
+ * letter on nothing.
+ *
+ * @param element - The candidate control.
+ * @returns Whether to skip it.
+ */
+function isOutOfTabOrder(element: HTMLElement): boolean {
+  const isField = element.instanceOf(HTMLInputElement) || element.instanceOf(HTMLSelectElement) || element.instanceOf(HTMLTextAreaElement);
+  return isField && (element.tabIndex < 0 || element.closest('.checkbox-container') !== null);
 }
