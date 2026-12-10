@@ -28,9 +28,9 @@ The standard gate and the no-app demo-vault coverage suite. The desktop integrat
 
 A release runs the no-app and demo-vault suites but not `test:integration:desktop`, so run it by hand. `npm run capture:screenshots` rewrites `images/screenshots/`, which the README shows. `npm run capture:films` records the README hero film (`src/captures/confirm-dialog.desktop-capture.integration.test.ts`) and encodes it into `images/films/`; the film must end on the frame it began with, caption included, or the encoder refuses it.
 
-What the harness cannot show:
+What the harness cannot show, checked by hand instead (Obsidian 1.16.1, Windows, 2026-12-09):
 
-- Whether the dropdown list opened by `showPicker()` is drawn: in the harness's window even `Alt+Down`, Chromium's own way to open a dropdown, shows no list that a trusted `Down` key reaches. The test checks only that Chromium accepts the call.
-- The native window frame's menu bar, which needs a restart with the frame changed and a visible window.
+- The dropdown list opened by `showPicker()` is drawn in a visible window. In the harness's window even `Alt+Down`, Chromium's own way to open a dropdown, shows no list that a trusted `Down` key reaches, so the test checks only that Chromium accepts the call.
+- With the native window frame, an `Alt` letter that has a hint goes to the plugin and the menu bar stays shut; a letter with no hint opens the menu bar. So `reservedKeys` set to `fevwh` is what keeps the menu bar's letters. Releasing `Alt` with no letter still activates the menu bar, as Windows does. Checking this again needs a restart with the frame changed and a visible window.
 
 Holding `Alt` alone needs a bare `keyDown` through `webContents.sendInputEvent`, because `pressKey` always sends a whole press. Electron accelerator names apply to `pressKey`: `Down`, not `ArrowDown`, which is silently ignored.
