@@ -173,6 +173,23 @@ describe('AccessKeysComponent', () => {
     expect(hintCount()).toBe(0);
   });
 
+  it('keeps a release of Alt after the hints from the menu bar, unless the setting asks for it', () => {
+    setBodyHtml('<div class="modal-container"><div class="modal"><button>OK</button></div></div>');
+
+    press({ altKey: true, key: 'Alt' });
+    expect(press({ key: 'Alt' }, 'keyup').defaultPrevented).toBe(true);
+    expect(press({ key: 'Alt' }, 'keyup').defaultPrevented).toBe(false);
+
+    setup.settings.shouldAltOpenMenuBar = true;
+    press({ altKey: true, key: 'Alt' });
+    expect(press({ key: 'Alt' }, 'keyup').defaultPrevented).toBe(false);
+
+    setup.settings.shouldAltOpenMenuBar = false;
+    setup.settings.shouldShowHints = false;
+    press({ altKey: true, key: 'Alt' });
+    expect(press({ key: 'Alt' }, 'keyup').defaultPrevented).toBe(false);
+  });
+
   it('shows no hints when they are turned off or there is nothing to act on', () => {
     setup.settings.shouldShowHints = false;
     setBodyHtml('<div class="modal-container"><div class="modal"><button>OK</button></div></div>');

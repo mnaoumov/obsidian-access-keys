@@ -4,7 +4,7 @@ import { PluginSettingsTabBase } from '@mnaoumov/obsidian-lib/plugin/plugin-sett
 
 import type { PluginSettings } from './plugin-settings.ts';
 
-type BooleanSettingName = 'shouldEnableInMenus' | 'shouldEnableInModals' | 'shouldEnableInWorkspace' | 'shouldShowHints';
+type BooleanSettingName = 'shouldAltOpenMenuBar' | 'shouldEnableInMenus' | 'shouldEnableInModals' | 'shouldEnableInWorkspace' | 'shouldShowHints';
 
 /**
  * The settings tab is declarative: return one definition per row from `getSettingDefinitionItems()` and
@@ -30,7 +30,12 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
             this.bind({ propertyName: 'reservedKeys', valueComponent: text });
           });
         }
-      })
+      }),
+      this.toggleSetting(
+        'Alt alone opens the menu bar',
+        'With the native window frame, releasing Alt with no letter after the hints showed moves to the menu bar, as Windows does. Off, a look at the hints leaves the focus where it was.',
+        'shouldAltOpenMenuBar'
+      )
     ];
   }
 
