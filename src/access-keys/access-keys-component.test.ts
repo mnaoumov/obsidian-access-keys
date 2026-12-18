@@ -56,6 +56,24 @@ function press(init: KeyboardEventInit, type: 'keydown' | 'keyup' = 'keydown'): 
   return $event;
 }
 
+/**
+ * Dispatches on the main window the copy Obsidian relays from another window: marked `isRelayed`, with the target
+ * still the element in the window the key was pressed in.
+ *
+ * @param init - The key.
+ * @param target - The element the key was pressed on.
+ * @returns The copy.
+ */
+function relay(init: KeyboardEventInit, target: EventTarget): KeyboardEvent {
+  const $event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+  Object.defineProperties($event, {
+    isRelayed: { value: true },
+    target: { get: () => target }
+  });
+  window.dispatchEvent($event);
+  return $event;
+}
+
 beforeEach(() => {
   setup = createSetup();
 });
@@ -174,6 +192,36 @@ describe('AccessKeysComponent', () => {
     expect(document.querySelector('.access-keys-hint')).toBeNull();
     press({ altKey: true, key: 'Alt' });
     expect(document.querySelector('.access-keys-hint')).toBeNull();
+  });
+
+  it('acts in the window a relayed key was pressed in, when that window has no listener of its own', () => {
+    setBodyHtml('<div class="modal-container"><div class="modal"><button id="main">Main</button></div></div>');
+    // The document of the other window. One with no window of its own stands in for it: an iframe's elements would
+    // Fail the main window's `instanceof` checks, which Obsidian's `instanceOf` passes across windows.
+    const otherDoc = new DOMParser().parseFromString('<div class="modal-container"><div class="modal"><button id="ok">OK</button></div></div>', 'text/html');
+    const onOtherClick = vi.fn();
+    const onMainClick = vi.fn();
+    otherDoc.querySelector('#ok')?.addEventListener('click', onOtherClick);
+    document.querySelector('#main')?.addEventListener('click', onMainClick);
+
+    relay({ altKey: true, key: 'Alt' }, otherDoc.body);
+    expect([...otherDoc.querySelectorAll('.access-keys-hint')].map((hintEl) => hintEl.textContent)).toStrictEqual(['O']);
+    expect(hintCount()).toBe(0);
+
+    expect(relay({ altKey: true, code: 'KeyO', key: 'o' }, otherDoc.body).defaultPrevented).toBe(true);
+    expect(otherDoc.querySelectorAll('.access-keys-hint')).toHaveLength(0);
+    expect(onOtherClick).toHaveBeenCalledOnce();
+    expect(onMainClick).not.toHaveBeenCalled();
+  });
+
+  it('skips a relayed copy of a key from a window it listens on itself', () => {
+    setBodyHtml('<div class="modal-container"><div class="modal"><button id="ok">OK</button></div></div>');
+    const onClick = vi.fn();
+    document.querySelector('#ok')?.addEventListener('click', onClick);
+    relay({ altKey: true, key: 'Alt' }, document.body);
+    expect(hintCount()).toBe(0);
+    expect(relay({ altKey: true, code: 'KeyO', key: 'o' }, document.body).defaultPrevented).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('uses Ctrl+Option on macOS', () => {

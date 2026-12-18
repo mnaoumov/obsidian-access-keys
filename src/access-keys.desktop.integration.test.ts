@@ -1,3 +1,5 @@
+import type { CommonArguments } from 'obsidian-integration-testing';
+
 import {
   evalInObsidian,
   pollInObsidian
@@ -220,6 +222,67 @@ describe('access keys', () => {
     await pressAccessKey(letter.toLowerCase());
   });
 
+  it('draws the hints in Settings opened in its own window, and the drawn letter flips its toggle there', async () => {
+    // Settings in its own window relays its keys to the main window, as copies whose target is still the element in
+    // The Settings window, so the hints and the toggle belong to that window, never to the main one.
+    await evalInObsidian({
+      async callback({ app, lib, pluginId }): Promise<void> {
+        await lib.useVaultConfig({ values: { settingsPopoutWindow: true } });
+        app.setting.open();
+        app.setting.openTabById(pluginId);
+      },
+      input: { pluginId: PLUGIN_ID },
+      vaultPath: vaultPath()
+    });
+    try {
+      await pollInObsidian({
+        poll: ({ app }) => app.setting.modalEl.win !== window && app.setting.modalEl.doc.body.querySelector('.setting-item.mod-toggle') !== null,
+        timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+        timeoutMessage: 'Settings opened in its own window',
+        until: (isOpen) => isOpen,
+        vaultPath: vaultPath()
+      });
+
+      await sendModifierToSettingsWindow('keyDown');
+      const shown = await pollInObsidian({
+        poll: ({ app }) => ({
+          mainHintCount: window.document.body.querySelectorAll(':scope > .access-keys-hints > .access-keys-hint').length,
+          settingsHintCount: app.setting.modalEl.doc.body.querySelectorAll(':scope > .access-keys-hints > .access-keys-hint').length
+        }),
+        timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+        timeoutMessage: 'the hints in the Settings window',
+        until: (counts) => counts.settingsHintCount >= 4,
+        vaultPath: vaultPath()
+      });
+      expect(shown.mainHintCount).toBe(0);
+      await sendModifierToSettingsWindow('keyUp');
+
+      const wasEnabled = await evalInObsidian({ callback: isModalsToggleEnabledInObsidian, input: {}, vaultPath: vaultPath() });
+      await pressModalsKeyInSettingsWindow();
+      await waitForModalsToggle('Alt+M flipped the Modals toggle in the Settings window', !wasEnabled);
+      // Put the setting back for the tests after this one, by a click: with Modals off, Alt+M no longer reaches Settings.
+      await evalInObsidian({
+        callback({ app }): void {
+          const rowEl = [...app.setting.modalEl.doc.body.querySelectorAll<HTMLElement>('.setting-item.mod-toggle')]
+            .find((el) => el.querySelector('.setting-item-name')?.textContent === 'Modals');
+          rowEl?.querySelector<HTMLElement>('.checkbox-container')?.click();
+        },
+        input: {},
+        vaultPath: vaultPath()
+      });
+      await waitForModalsToggle('a click put the Modals toggle back', wasEnabled);
+    } finally {
+      await evalInObsidian({
+        async callback({ app, lib }): Promise<void> {
+          app.setting.close();
+          await lib.getVaultConfigOverride()?.restore();
+        },
+        input: {},
+        vaultPath: vaultPath()
+      });
+    }
+  });
+
   it('chooses a menu item by its key', async () => {
     await evalInObsidian({
       callback({ obsidianModule }): void {
@@ -333,12 +396,41 @@ async function holdAccessKeyModifier(): Promise<void> {
   await sendModifier('keyDown');
 }
 
+/**
+ * Whether the Modals toggle of the Settings window is on.
+ *
+ * @param input - The evaluation's arguments.
+ * @returns Whether it is on.
+ */
+function isModalsToggleEnabledInObsidian(input: CommonArguments): boolean {
+  const rowEl = [...input.app.setting.modalEl.doc.body.querySelectorAll<HTMLElement>('.setting-item.mod-toggle')]
+    .find((el) => el.querySelector('.setting-item-name')?.textContent === 'Modals');
+  return rowEl?.querySelector('.checkbox-container')?.classList.contains('is-enabled') ?? false;
+}
+
 async function pressAccessKey(key: string): Promise<void> {
   await evalInObsidian({
     async callback({ key: keyName, lib }): Promise<void> {
       await lib.pressKey({ key: keyName, modifiers: ['Alt'] });
     },
     input: { key },
+    vaultPath: vaultPath()
+  });
+}
+
+/**
+ * Sends Alt+M, the Modals toggle's access key, to the window Settings is open in.
+ */
+async function pressModalsKeyInSettingsWindow(): Promise<void> {
+  await evalInObsidian({
+    callback({ app }): void {
+      const { webContents } = app.setting.modalEl.win.electronWindow;
+      webContents.sendInputEvent({ keyCode: 'Alt', modifiers: ['alt'], type: 'keyDown' });
+      webContents.sendInputEvent({ keyCode: 'M', modifiers: ['alt'], type: 'keyDown' });
+      webContents.sendInputEvent({ keyCode: 'M', modifiers: ['alt'], type: 'keyUp' });
+      webContents.sendInputEvent({ keyCode: 'Alt', modifiers: [], type: 'keyUp' });
+    },
+    input: {},
     vaultPath: vaultPath()
   });
 }
@@ -396,6 +488,25 @@ async function sendModifier(type: 'keyDown' | 'keyUp'): Promise<void> {
   });
 }
 
+/**
+ * Holds or releases the access-key modifier in the window Settings is open in.
+ *
+ * @param type - Whether to hold or release it.
+ */
+async function sendModifierToSettingsWindow(type: 'keyDown' | 'keyUp'): Promise<void> {
+  await evalInObsidian({
+    callback({ app, type: eventType }): void {
+      app.setting.modalEl.win.electronWindow.webContents.sendInputEvent({
+        keyCode: 'Alt',
+        modifiers: eventType === 'keyDown' ? ['alt'] : [],
+        type: eventType
+      });
+    },
+    input: { type },
+    vaultPath: vaultPath()
+  });
+}
+
 function vaultPath(): string {
   return getTemporaryVault().path;
 }
@@ -416,6 +527,16 @@ async function waitForModalState(step: string, isDone: (state: ModalState) => bo
     timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
     timeoutMessage: step,
     until: isDone,
+    vaultPath: vaultPath()
+  });
+}
+
+async function waitForModalsToggle(step: string, isEnabled: boolean): Promise<void> {
+  await pollInObsidian({
+    poll: isModalsToggleEnabledInObsidian,
+    timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+    timeoutMessage: step,
+    until: (value) => value === isEnabled,
     vaultPath: vaultPath()
   });
 }
