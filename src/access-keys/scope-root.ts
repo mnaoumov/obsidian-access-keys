@@ -19,7 +19,8 @@ export interface AccessKeyScope {
 }
 
 /**
- * Finds what an access key acts on: the topmost open menu, else the topmost open modal (Settings included), else the
+ * Finds what an access key acts on: the topmost open menu, else the topmost open modal (Settings included, in the main
+ * window or in a window of its own), else the
  * workspace leaf or popover that holds the focus, else the active leaf.
  *
  * A menu wins over a modal because a menu opened from a modal sits on top of it.
@@ -33,9 +34,11 @@ export function findAccessKeyScope(doc: Document): AccessKeyScope | null {
     return { area: 'menu', root: menu };
   }
 
-  const modalContainer = lastOf(doc.body.querySelectorAll<HTMLElement>(':scope > .modal-container'));
-  if (modalContainer) {
-    return { area: 'modal', root: modalContainer.querySelector<HTMLElement>('.modal') ?? modalContainer };
+  // A modal in a window of its own, such as Settings with "Open settings in new window" on, sits in the body with no
+  // Container. A modal opened on top of it gets a container after it.
+  const modalEl = lastOf(doc.body.querySelectorAll<HTMLElement>(':scope > .modal-container, :scope > .modal'));
+  if (modalEl) {
+    return { area: 'modal', root: modalEl.matches('.modal') ? modalEl : modalEl.querySelector<HTMLElement>('.modal') ?? modalEl };
   }
 
   const focused = doc.activeElement;

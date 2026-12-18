@@ -33,6 +33,14 @@ describe('findAccessKeyScope', () => {
     expect(findAccessKeyScope(document)).toStrictEqual({ area: 'modal', root: document.querySelector('#bare') });
   });
 
+  it('picks a modal in a window of its own, which has no container, unless a modal was opened on top of it', () => {
+    setBodyHtml('<div class="titlebar"></div><div class="modal mod-settings" id="settings"></div>');
+    expect(findAccessKeyScope(document)).toStrictEqual({ area: 'modal', root: document.querySelector('#settings') });
+
+    setBodyHtml('<div class="modal mod-settings"></div><div class="modal-container"><div class="modal" id="confirm"></div></div>');
+    expect(findAccessKeyScope(document)).toStrictEqual({ area: 'modal', root: document.querySelector('#confirm') });
+  });
+
   it('picks the leaf or popover holding the focus, else the active leaf', () => {
     setBodyHtml(`
       <div class="workspace-leaf mod-active" id="active"></div>

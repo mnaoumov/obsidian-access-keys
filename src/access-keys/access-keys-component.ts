@@ -10,6 +10,10 @@ import type { AccessKeyScope } from './scope-root.ts';
 import { AccessKeyHints } from './access-key-hints.ts';
 import { activateAccessKey } from './activation.ts';
 import { collectAccessKeyControls } from './controls.ts';
+import {
+  getEventDocument,
+  isRelayedEvent
+} from './event-document.ts';
 import { getHotkeyBoundAccessKeys } from './hotkey-keys.ts';
 import {
   getAccessKeyFromEvent,
@@ -36,9 +40,14 @@ interface AccessKeysComponentConstructorParams {
  * The listener runs in the capture phase on the window, after Obsidian's own keymap listener, which was registered
  * first. So a key Obsidian has already handled, such as a hotkey, arrives with `defaultPrevented` set and is left
  * alone.
+ *
+ * Obsidian copies the keys of every other window onto the main one, marked `isRelayed`. A window of the workspace has
+ * a listener of its own, so its copy is skipped. A window Obsidian opens for a modal, such as Settings with "Open
+ * settings in new window" on, has none, so its copy is acted on, in the document the key was pressed in.
  */
 export class AccessKeysComponent extends ComponentEx {
   private readonly app: App;
+  private readonly attachedWindows = new Set<Window>();
   private readonly getSettings: () => PluginSettings;
   private readonly hints = new AccessKeyHints();
   private readonly isMacOS: boolean;
@@ -79,9 +88,14 @@ export class AccessKeysComponent extends ComponentEx {
    * Handles a key press in a window.
    *
    * @param $event - The keyboard event.
-   * @param doc - The document of the window it was pressed in.
+   * @param listenerDoc - The document of the window that listened.
    */
-  public handleKeyDown($event: KeyboardEvent, doc: Document): void {
+  public handleKeyDown($event: KeyboardEvent, listenerDoc: Document): void {
+    const doc = getEventDocument($event, listenerDoc);
+    if (isRelayedEvent($event) && doc.defaultView !== null && this.attachedWindows.has(doc.defaultView)) {
+      return;
+    }
+
     if ($event.defaultPrevented) {
       this.hints.hide();
       return;
@@ -136,6 +150,7 @@ export class AccessKeysComponent extends ComponentEx {
   }
 
   private attachToWindow(win: Window): () => void {
+    this.attachedWindows.add(win);
     const onKeyDown = ($event: KeyboardEvent): void => {
       this.handleKeyDown($event, win.document);
     };
@@ -150,6 +165,7 @@ export class AccessKeysComponent extends ComponentEx {
     win.addEventListener('blur', onHide);
     win.addEventListener('mousedown', onHide, { capture: true });
     return () => {
+      this.attachedWindows.delete(win);
       win.removeEventListener('keydown', onKeyDown, { capture: true });
       win.removeEventListener('keyup', onKeyUp, { capture: true });
       win.removeEventListener('blur', onHide);

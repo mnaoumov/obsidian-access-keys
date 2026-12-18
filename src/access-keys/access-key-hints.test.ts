@@ -30,4 +30,14 @@ describe('AccessKeyHints', () => {
     expect(document.querySelector('.access-keys-hints')).toBeNull();
     button.remove();
   });
+
+  it('removes the badges when their window loses the focus', () => {
+    const button = attach(document.createElement('button'));
+    const hints = new AccessKeyHints();
+    hints.show(document, [{ element: button, explicitKey: null, key: 'o', kind: 'button', label: 'OK' }]);
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(hints.isShown).toBe(false);
+    expect(document.querySelector('.access-keys-hints')).toBeNull();
+    button.remove();
+  });
 });
