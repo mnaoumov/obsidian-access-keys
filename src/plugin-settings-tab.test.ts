@@ -45,7 +45,7 @@ describe('PluginSettingsTab', () => {
       }
     }
 
-    expect(boundPropertyNames).toEqual(['shouldEnableInModals', 'shouldEnableInMenus', 'shouldEnableInWorkspace', 'shouldShowHints', 'reservedKeys']);
+    expect(boundPropertyNames).toEqual(['shouldEnableInModals', 'shouldEnableInMenus', 'shouldEnableInWorkspace', 'shouldShowHints', 'reservedKeys', 'shouldAltOpenMenuBar']);
   });
 });
 

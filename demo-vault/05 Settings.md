@@ -19,6 +19,8 @@ Find them in Obsidian under **Settings → Community plugins → `Access Keys`**
   - on by default, shown as **Show hints**. Each control shows its letter while `Alt` (`Ctrl+Option` on macOS) is held. With it off the keys still work; you just do not see them.
 - `reservedKeys`
   - empty by default, shown as **Reserved keys**. Letters and digits no control may take. If you use the **native** window frame on Windows or Linux, Obsidian's menu bar answers `Alt+F`, `E`, `V`, `W` and `H`; enter `fevwh` to leave those to it.
+- `shouldAltOpenMenuBar`
+  - off by default, shown as **Alt alone opens the menu bar**. With the **native** window frame on Windows or Linux, releasing `Alt` with no letter moves the focus to Obsidian's menu bar, so the next letter you press goes to a menu. While the hints are shown, the plugin keeps that release from the menu bar, so a look at the hints leaves the focus where it was. Turn this on to get the standard Windows behavior back. When no hints were shown, `Alt` reaches the menu bar either way.
 
 ## Try it
 

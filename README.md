@@ -68,7 +68,7 @@ More: [How letters are chosen](https://mnaoumov.dev/obsidian-access-keys/guides/
 
 ### Settings
 
-Turn access keys on or off for modals, menus and the workspace, hide the hints while keeping the keys, and reserve letters no control may take. Changes apply live, with no reload.
+Turn access keys on or off for modals, menus and the workspace, hide the hints while keeping the keys, reserve letters no control may take, and choose whether a lone `Alt` after the hints opens the native menu bar. Changes apply live, with no reload.
 
 More: [Settings](https://mnaoumov.dev/obsidian-access-keys/guides/settings/)
 

@@ -129,11 +129,21 @@ export class AccessKeysComponent extends ComponentEx {
   /**
    * Handles a key release in a window.
    *
+   * Releasing `Alt` with no letter in between moves the focus to the menu bar of a native window frame, as Windows
+   * does. Electron does that only for a key the page left unhandled, so when the hints were shown the release is
+   * marked handled, unless the `shouldAltOpenMenuBar` setting asks for the menu bar: a look at the hints then leaves
+   * the focus where it was.
+   *
    * @param $event - The keyboard event.
    */
   public handleKeyUp($event: KeyboardEvent): void {
-    if (isAccessKeyModifierRelease($event, this.isMacOS)) {
-      this.hints.hide();
+    if (!isAccessKeyModifierRelease($event, this.isMacOS)) {
+      return;
+    }
+    const wereHintsShown = this.hints.isShown;
+    this.hints.hide();
+    if (wereHintsShown && !this.getSettings().shouldAltOpenMenuBar) {
+      $event.preventDefault();
     }
   }
 
