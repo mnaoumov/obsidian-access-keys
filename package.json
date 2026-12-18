@@ -1,6 +1,6 @@
 {
   "name": "access-keys",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Activates buttons, toggles, dropdowns and fields with Alt+letter access keys, in modals, menus and the workspace.",
   "homepage": "https://mnaoumov.dev/obsidian-access-keys/",
   "type": "module",

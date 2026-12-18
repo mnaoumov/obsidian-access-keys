@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 1.0.1
+
+This release has 1 fix and 7 documentation changes. 9 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### Fixed
+
+- **controls:** draw one access key per Settings toggle
+
+### Documentation
+
+- **agents:** record the hand checks of the native menu bar and the dropdown list
+- mark `obsidian-lib` as code in the architecture notes
+- note the negative-tabindex skip in the architecture notes
+- restructure the README around the docs site and the demo film
+- build the documentation site from the demo vault
+- link the community directory listing from the README
+- link the CHANGELOG from the README
+
 ## 1.0.0
 
 The first release.
