@@ -24,6 +24,7 @@ export class Plugin extends PluginBase {
 
     this.addChild(
       new PluginSettingsTabComponent({
+        gitHubRepo: 'mnaoumov/obsidian-access-keys',
         plugin: this,
         pluginSettingsTab: new PluginSettingsTab({
           plugin: this,
