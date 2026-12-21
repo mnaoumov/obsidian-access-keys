@@ -19,7 +19,9 @@ import { AccessKeysComponent } from './access-keys-component.ts';
 interface Setup {
   readonly bake: ReturnType<typeof vi.fn>;
   readonly component: AccessKeysComponent;
+  readonly outOfView: Set<HTMLElement>;
   readonly settings: PluginSettings;
+  readonly showNotice: ReturnType<typeof vi.fn>;
 }
 
 let setup: Setup;
@@ -36,14 +38,18 @@ function createSetup(isMacOS = false): Setup {
   const bake = vi.spyOn(hotkeyManager, 'bake');
   app.hotkeyManager = hotkeyManager;
   const settings = new PluginSettings();
+  const outOfView = new Set<HTMLElement>();
+  const showNotice = vi.fn();
   const component = new AccessKeysComponent({
     app,
     getSettings: (): PluginSettings => settings,
+    isInView: (element): boolean => !outOfView.has(element),
     isMacOS,
-    isVisible: (): boolean => true
+    isVisible: (): boolean => true,
+    showNotice
   });
   component.load();
-  return { bake, component, settings };
+  return { bake, component, outOfView, settings, showNotice };
 }
 
 function hintCount(): number {
@@ -239,6 +245,32 @@ describe('AccessKeysComponent', () => {
     expect(hintCount()).toBe(0);
     expect(relay({ altKey: true, code: 'KeyO', key: 'o' }, document.body).defaultPrevented).toBe(false);
     expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('scrolls a control out of view into view and tells why it was left alone, and acts once it is in view', () => {
+    setBodyHtml('<div class="modal-container"><div class="modal"><div class="setting-item"><div class="setting-item-name">Hardware acceleration</div><div class="setting-item-control"><div class="checkbox-container"></div></div></div></div></div>');
+    const toggle = document.querySelector<HTMLElement>('.checkbox-container');
+    if (toggle === null) {
+      throw new Error('No toggle.');
+    }
+    const onClick = vi.fn();
+    toggle.addEventListener('click', onClick);
+    const scrollIntoView = vi.fn();
+    toggle.scrollIntoView = scrollIntoView;
+    setup.outOfView.add(toggle);
+
+    press({ altKey: true, key: 'Alt' });
+    expect(hintCount()).toBe(0);
+    expect(press({ altKey: true, code: 'KeyH', key: 'h' }).defaultPrevented).toBe(true);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(document.querySelector('.setting-item')?.classList.contains('access-keys-flash')).toBe(true);
+    expect(setup.showNotice).toHaveBeenCalledWith('Hardware acceleration was out of view, so it was not changed. Press Alt+H again to change it.');
+
+    setup.outOfView.delete(toggle);
+    press({ altKey: true, code: 'KeyH', key: 'h' });
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(setup.showNotice).toHaveBeenCalledOnce();
   });
 
   it('uses Ctrl+Option on macOS', () => {

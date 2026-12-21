@@ -9,6 +9,7 @@ import { Platform } from 'obsidian';
 import type { PluginSettings } from './plugin-settings.ts';
 
 import { AccessKeysComponent } from './access-keys/access-keys-component.ts';
+import { isElementInView } from './access-keys/visibility.ts';
 import { PluginSettingsComponent } from './plugin-settings-component.ts';
 import { PluginSettingsTab } from './plugin-settings-tab.ts';
 
@@ -37,8 +38,12 @@ export class Plugin extends PluginBase {
       new AccessKeysComponent({
         app: this.app,
         getSettings: (): PluginSettings => pluginSettingsComponent.settings,
+        isInView: isElementInView,
         isMacOS: Platform.isMacOS,
-        isVisible: (element): boolean => element.isShown()
+        isVisible: (element): boolean => element.isShown(),
+        showNotice: (message): void => {
+          this.pluginNoticeComponent.showNotice(message);
+        }
       })
     );
 

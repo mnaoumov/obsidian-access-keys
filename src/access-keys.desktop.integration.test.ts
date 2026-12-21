@@ -56,6 +56,17 @@ interface ModalState {
 }
 
 /**
+ * What the scrolled modal shows at one moment.
+ */
+interface ScrolledModalState {
+  readonly hints: readonly string[];
+  readonly isHardwareAccelerationEnabled: boolean;
+  readonly isHardwareAccelerationInView: boolean;
+  readonly isRowFlashed: boolean;
+  readonly notices: readonly string[];
+}
+
+/**
  * A toggle row of the Settings tab at one moment.
  */
 interface SettingsToggleRow {
@@ -283,6 +294,56 @@ describe('access keys', () => {
     }
   });
 
+  it('only scrolls a toggle out of view into view, with a notice, and flips it on the next press', async () => {
+    await evalInObsidian({
+      callback({ app, obsidianModule }): void {
+        const modal = new obsidianModule.Modal(app);
+        modal.setTitle('Scrolled settings');
+        // A short scroll area, so the last row starts below its bottom edge, as Hardware acceleration does in
+        // Settings > General scrolled to the top.
+        modal.contentEl.setCssStyles({ maxHeight: '160px', overflowY: 'auto' });
+        for (const name of ['Accent color', 'Bold headings', 'Compact list', 'Dense tables', 'Emoji picker', 'Folding', 'Gutter', 'Hardware acceleration']) {
+          new obsidianModule.Setting(modal.contentEl).setName(name).addToggle((toggle) => {
+            toggle.setValue(false);
+          });
+        }
+        (activeWindow as AccessKeysTestWindow).accessKeysTest = {
+          applyCount: 0,
+          closeModal: (): void => {
+            modal.close();
+          },
+          discardCount: 0,
+          hotkeyCount: 0,
+          menuChoice: '',
+          theme: '',
+          wrapLines: false
+        };
+        modal.open();
+      },
+      input: {},
+      vaultPath: vaultPath()
+    });
+    const opened = await waitForScrolledModalState('the scrolled modal opened', (state) => state.hints.length === 0 && !state.isHardwareAccelerationInView);
+    expect(opened.isHardwareAccelerationEnabled).toBe(false);
+
+    await holdAccessKeyModifier();
+    const held = await waitForScrolledModalState('the hints in the scrolled modal', (state) => state.hints.length > 0);
+    await releaseAccessKeyModifier();
+    expect(held.hints).toContain('A');
+    expect(held.hints).not.toContain('H');
+
+    await pressAccessKey('h');
+    const revealed = await waitForScrolledModalState('Alt+H scrolled Hardware acceleration into view', (state) => state.isHardwareAccelerationInView);
+    expect(revealed.isHardwareAccelerationEnabled).toBe(false);
+    expect(revealed.isRowFlashed).toBe(true);
+    // The notice opens with the plugin's name, so its text is matched at the end.
+    expect(revealed.notices).toContainEqual(expect.stringMatching(/Hardware acceleration was out of view, so it was not changed\. Press Alt\+H again to change it\.$/u));
+
+    await pressAccessKey('h');
+    const flipped = await waitForScrolledModalState('the second Alt+H flipped Hardware acceleration', (state) => state.isHardwareAccelerationEnabled);
+    expect(flipped.isHardwareAccelerationInView).toBe(true);
+  });
+
   it('chooses a menu item by its key', async () => {
     await evalInObsidian({
       callback({ obsidianModule }): void {
@@ -450,6 +511,29 @@ function readModalStateInObsidian(): ModalState {
 }
 
 /**
+ * What the scrolled modal shows: the drawn hints, the Hardware acceleration toggle and whether it is in the modal's
+ * scroll area, and the notices on screen.
+ *
+ * @returns The state.
+ */
+function readScrolledModalStateInObsidian(): ScrolledModalState {
+  const rowEl = [...activeDocument.body.querySelectorAll<HTMLElement>(':scope > .modal-container .setting-item')]
+    .find((el) => el.querySelector('.setting-item-name')?.textContent === 'Hardware acceleration');
+  const toggleEl = rowEl?.querySelector<HTMLElement>('.checkbox-container');
+  const scrollEl = activeDocument.body.querySelector<HTMLElement>(':scope > .modal-container .modal-content');
+  const toggleRect = toggleEl?.getBoundingClientRect();
+  const scrollRect = scrollEl?.getBoundingClientRect();
+  return {
+    hints: [...activeDocument.body.querySelectorAll(':scope > .access-keys-hints > .access-keys-hint')].map((el) => el.textContent),
+    isHardwareAccelerationEnabled: toggleEl?.classList.contains('is-enabled') ?? false,
+    isHardwareAccelerationInView: toggleRect !== undefined && scrollRect !== undefined && toggleRect.top >= scrollRect.top
+      && toggleRect.bottom <= scrollRect.bottom,
+    isRowFlashed: rowEl?.classList.contains('access-keys-flash') ?? false,
+    notices: [...activeDocument.body.querySelectorAll(':scope .notice-container .notice')].map((el) => el.textContent)
+  };
+}
+
+/**
  * Each toggle row of the open Settings tab, with the hints drawn on its toggle.
  *
  * @returns The rows.
@@ -537,6 +621,16 @@ async function waitForModalsToggle(step: string, isEnabled: boolean): Promise<vo
     timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
     timeoutMessage: step,
     until: (value) => value === isEnabled,
+    vaultPath: vaultPath()
+  });
+}
+
+async function waitForScrolledModalState(step: string, isDone: (state: ScrolledModalState) => boolean): Promise<ScrolledModalState> {
+  return await pollInObsidian({
+    poll: readScrolledModalStateInObsidian,
+    timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+    timeoutMessage: step,
+    until: isDone,
     vaultPath: vaultPath()
   });
 }
