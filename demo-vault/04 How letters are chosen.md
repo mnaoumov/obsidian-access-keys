@@ -16,9 +16,15 @@ The same dialog gets the same letters every time it opens, since the rules depen
 
 ## Controls scrolled out of view
 
-Every control in reach gets its letter, including one scrolled out of view in a long dialog such as **Settings**, so a letter you have learned stays the same wherever the list is scrolled. Only the controls you can see show their letter while `Alt` is held.
+Every control in reach that is drawn where you could see it gets its letter, including one scrolled out of view in a long dialog such as **Settings**, so a letter you have learned stays the same wherever the list is scrolled. Only the controls you can see show their letter while `Alt` is held.
 
 A letter never changes a control you cannot see. When its control is out of view, `Alt` and the letter scroll it into view, flash it, and show a notice such as *Hardware acceleration was out of view, so it was not changed. Press Alt+W again to change it.* The same letter pressed again then acts on it.
+
+## Controls you cannot see
+
+A control with nothing to see gets no letter and no hint: one with no size, one made fully transparent or `visibility: hidden` by its style, and one something else is drawn over, such as a notice over the buttons at the right end of a note's header. Its letter stays free for the controls you can see, and `Alt` with that letter does whatever it does in Obsidian without the plugin, a hotkey included.
+
+A control covered only in part still counts, since you can see it and click it. A control scrolled out of view is not covered: scrolling brings it back, so it keeps its letter, as the section above says.
 
 ## For plugin authors
 

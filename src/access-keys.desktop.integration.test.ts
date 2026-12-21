@@ -42,6 +42,14 @@ interface AccessKeysTestWindow extends Window {
 /* eslint-enable typescript-dev-toolkit/readonly-interface-members -- Only the two state types above are written. */
 
 /**
+ * What the covered view header's buttons did after their letters were pressed.
+ */
+interface CoveredHeaderState {
+  readonly isMenuOpen: boolean;
+  readonly mode: string;
+}
+
+/**
  * What the modal shows at one moment.
  */
 interface ModalState {
@@ -384,6 +392,82 @@ describe('access keys', () => {
       vaultPath: vaultPath()
     });
     expect(result).toBe('Pin');
+  });
+
+  it('gives the view header buttons a notice covers no hint, and leaves their letters to Obsidian', async () => {
+    await evalInObsidian({
+      async callback({ app }): Promise<void> {
+        const state: AccessKeysTestState = { applyCount: 0, discardCount: 0, hotkeyCount: 0, menuChoice: '', theme: '', wrapLines: false };
+        (activeWindow as AccessKeysTestWindow).accessKeysTest = state;
+        const previousFile = app.vault.getFileByPath('Before covered header.md') ?? await app.vault.create('Before covered header.md', '# Before\n');
+        const file = app.vault.getFileByPath('Covered header.md') ?? await app.vault.create('Covered header.md', '# Covered header\n');
+        const leaf = app.workspace.getLeaf(false);
+        // A note opened before it enables Navigate back, at the left end of the view header, which no notice covers.
+        await leaf.openFile(previousFile, { active: true });
+        await leaf.openFile(file, { active: true, state: { mode: 'source' } });
+        app.workspace.setActiveLeaf(leaf, { focus: true });
+        // An earlier test's notice may still be on screen, over the same buttons.
+        for (const noticeEl of activeDocument.querySelectorAll('.notice')) {
+          noticeEl.remove();
+        }
+      },
+      input: {},
+      vaultPath: vaultPath()
+    });
+
+    await holdAccessKeyModifier();
+    const uncovered = await waitForHints('the view header hints', (keys) => keys.includes('M'));
+    await releaseAccessKeyModifier();
+    expect(uncovered).toEqual(expect.arrayContaining(['C', 'M', 'N']));
+
+    // A notice that stays until it is closed, the way the demo vault's notice did: Obsidian draws notices at the top
+    // Right of the window, over the view header's mode toggle and More options.
+    await evalInObsidian({
+      callback({ obsidianModule }): void {
+        const notice = new obsidianModule.Notice('A notice long enough to cover the buttons at the right end of the view header.', 0);
+        const state = (activeWindow as AccessKeysTestWindow).accessKeysTest;
+        if (state) {
+          state.closeModal = (): void => {
+            notice.hide();
+          };
+        }
+      },
+      input: {},
+      vaultPath: vaultPath()
+    });
+    // What is drawn on top of the middle of each shown view header button, once the notice has slid in.
+    const coveredBy = await pollInObsidian({
+      poll: () =>
+        [...activeDocument.body.querySelectorAll<HTMLElement>(':scope .workspace-leaf.mod-active .view-actions .clickable-icon')].filter((el) => el.isShown()).map((el) => {
+          const box = el.getBoundingClientRect();
+          return activeDocument.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)?.closest('.notice') ? 'notice' : 'button';
+        }),
+      timeoutInMilliseconds: POLL_TIMEOUT_IN_MILLISECONDS,
+      timeoutMessage: 'the notice covered the view header buttons',
+      until: (hits) => hits.length === 2 && hits.every((hit) => hit === 'notice'),
+      vaultPath: vaultPath()
+    });
+    expect(coveredBy).toStrictEqual(['notice', 'notice']);
+
+    await holdAccessKeyModifier();
+    const covered = await waitForHints('the hints with the notice shown', (keys) => keys.includes('N'));
+    await releaseAccessKeyModifier();
+    expect(covered).not.toContain('C');
+    expect(covered).not.toContain('M');
+
+    await pressAccessKey('c');
+    await pressAccessKey('m');
+    const result = await evalInObsidian({
+      callback({ app, obsidianModule }): CoveredHeaderState {
+        return {
+          isMenuOpen: activeDocument.body.querySelector(':scope > .menu') !== null,
+          mode: app.workspace.getActiveViewOfType(obsidianModule.MarkdownView)?.getMode() ?? ''
+        };
+      },
+      input: {},
+      vaultPath: vaultPath()
+    });
+    expect(result).toStrictEqual({ isMenuOpen: false, mode: 'source' });
   });
 
   it('lets a bound Alt+letter hotkey win in the workspace, and skips its letter', async () => {
