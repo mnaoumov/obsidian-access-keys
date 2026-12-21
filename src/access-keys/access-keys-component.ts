@@ -24,13 +24,16 @@ import {
   assignAccessKeys,
   parseReservedKeys
 } from './letter-assignment.ts';
+import { getOutOfViewMessage } from './out-of-view-notice.ts';
 import { findAccessKeyScope } from './scope-root.ts';
 
 interface AccessKeysComponentConstructorParams {
   readonly app: App;
   readonly getSettings: () => PluginSettings;
+  readonly isInView: (element: HTMLElement) => boolean;
   readonly isMacOS: boolean;
   readonly isVisible: (element: HTMLElement) => boolean;
+  readonly showNotice: (message: string) => void;
 }
 
 /**
@@ -50,15 +53,19 @@ export class AccessKeysComponent extends ComponentEx {
   private readonly attachedWindows = new Set<Window>();
   private readonly getSettings: () => PluginSettings;
   private readonly hints = new AccessKeyHints();
+  private readonly isInView: (element: HTMLElement) => boolean;
   private readonly isMacOS: boolean;
   private readonly isVisible: (element: HTMLElement) => boolean;
+  private readonly showNotice: (message: string) => void;
 
   public constructor(params: AccessKeysComponentConstructorParams) {
     super();
     this.app = params.app;
     this.getSettings = params.getSettings;
+    this.isInView = params.isInView;
     this.isMacOS = params.isMacOS;
     this.isVisible = params.isVisible;
+    this.showNotice = params.showNotice;
   }
 
   /**
@@ -117,9 +124,17 @@ export class AccessKeysComponent extends ComponentEx {
       return;
     }
 
-    const control = activateAccessKey({ activeElement: doc.activeElement, controls: this.getAssignedControls(scope), key });
-    if (control === null) {
+    const activation = activateAccessKey({
+      activeElement: doc.activeElement,
+      controls: this.getAssignedControls(scope),
+      isInView: this.isInView,
+      key
+    });
+    if (activation === null) {
       return;
+    }
+    if (activation.outcome === 'revealed') {
+      this.showNotice(getOutOfViewMessage(activation.control, this.isMacOS));
     }
 
     $event.preventDefault();
@@ -214,6 +229,7 @@ export class AccessKeysComponent extends ComponentEx {
       this.hints.hide();
       return;
     }
-    this.hints.show(doc, this.getAssignedControls(scope));
+    // A control scrolled out of view keeps its letter, but its badge would be drawn over whatever covers it.
+    this.hints.show(doc, this.getAssignedControls(scope).filter((control) => this.isInView(control.element)));
   }
 }

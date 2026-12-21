@@ -1,3 +1,4 @@
+import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
 import type { PluginManifest } from 'obsidian';
 
 import { Plugin as ObsidianPlugin } from 'obsidian';
@@ -55,11 +56,33 @@ describe('AccessKeys', () => {
     if (button) {
       // Jsdom lays nothing out, so Obsidian's `isShown()` would call every control hidden.
       button.isShown = (): boolean => true;
+      // Nor does it give a box, which the out-of-view check needs.
+      button.getBoundingClientRect = (): DOMRect => DOMRect.fromRect({ height: 20, width: 40, x: 10, y: 10 });
     }
     const onClick = vi.fn();
     button?.addEventListener('click', onClick);
     window.dispatchEvent(new KeyboardEvent('keydown', { altKey: true, cancelable: true, code: 'KeyO', key: 'o' }));
     expect(onClick).toHaveBeenCalledOnce();
+    document.body.replaceChildren();
+  });
+
+  it('only scrolls a modal button out of view into view, with a notice', () => {
+    setBodyHtml('<div class="modal-container"><div class="modal"><button>OK</button></div></div>');
+    const button = document.querySelector('button');
+    if (button === null) {
+      throw new Error('No button.');
+    }
+    button.isShown = (): boolean => true;
+    button.getBoundingClientRect = (): DOMRect => DOMRect.fromRect({ height: 20, width: 40, x: 10, y: window.innerHeight + 100 });
+    button.scrollIntoView = vi.fn();
+    // The notice goes through the plugin's notice component, which the mocks do not draw.
+    const noticeComponent = Reflect.get(plugin, 'pluginNoticeComponent') as PluginNoticeComponent;
+    const showNotice = vi.spyOn(noticeComponent, 'showNotice');
+    const onClick = vi.fn();
+    button.addEventListener('click', onClick);
+    window.dispatchEvent(new KeyboardEvent('keydown', { altKey: true, cancelable: true, code: 'KeyO', key: 'o' }));
+    expect(onClick).not.toHaveBeenCalled();
+    expect(showNotice).toHaveBeenCalledWith('OK was out of view, so it was not clicked. Press Alt+O again to click it.');
     document.body.replaceChildren();
   });
 });

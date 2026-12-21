@@ -12,6 +12,25 @@ const ACTIONS: Record<AccessKeyControlKind, (element: HTMLElement) => void> = {
   toggle: clickElement
 };
 
+const FLASH_CLASS = 'access-keys-flash';
+const FLASH_DURATION_IN_MILLISECONDS = 1000;
+
+/**
+ * What a key did.
+ */
+export interface AccessKeyActivation {
+  /**
+   * The control it reached.
+   */
+  readonly control: AssignedAccessKeyControl;
+
+  /**
+   * `activated` when the control was used, `focused` when the key is shared and the focus moved to the control, and
+   * `revealed` when the control was out of view, so it was only scrolled into view and flashed.
+   */
+  readonly outcome: 'activated' | 'focused' | 'revealed';
+}
+
 /**
  * Parameters for {@link activateAccessKey}.
  */
@@ -25,6 +44,11 @@ export interface ActivateAccessKeyParams {
    * The controls in scope, with their keys.
    */
   readonly controls: readonly AssignedAccessKeyControl[];
+
+  /**
+   * Whether a control can be seen where it is, rather than scrolled out of view.
+   */
+  readonly isInView: (element: HTMLElement) => boolean;
 
   /**
    * The key pressed.
@@ -46,11 +70,14 @@ export interface AssignedAccessKeyControl extends AccessKeyControl {
  * Acts on the control a key names, the Windows way: a key that names one control activates it, and a key that
  * names several moves the focus to the next of them, so a second press reaches the second.
  *
- * @param params - The controls, the key and the focused element.
- * @returns The control acted on, or `null` when the key names none.
+ * A control scrolled out of view is never changed unseen: the key scrolls it into view and flashes it instead, and
+ * the next press, which finds it in view, acts on it.
+ *
+ * @param params - The controls, the key, the focused element and the view check.
+ * @returns What the key did, or `null` when the key names no control.
  */
-export function activateAccessKey(params: ActivateAccessKeyParams): AssignedAccessKeyControl | null {
-  const { activeElement, controls, key } = params;
+export function activateAccessKey(params: ActivateAccessKeyParams): AccessKeyActivation | null {
+  const { activeElement, controls, isInView, key } = params;
   const matches = controls.filter((control) => control.key === key);
   const [first] = matches;
   if (first === undefined) {
@@ -58,15 +85,20 @@ export function activateAccessKey(params: ActivateAccessKeyParams): AssignedAcce
   }
 
   if (matches.length === 1) {
+    if (!isInView(first.element)) {
+      revealControl(first.element);
+      return { control: first, outcome: 'revealed' };
+    }
     activateControl(first);
-    return first;
+    return { control: first, outcome: 'activated' };
   }
 
   const focusedIndex = matches.findIndex((control) => activeElement !== null && control.element.contains(activeElement));
-  // After the last of them, the focus wraps around to the first.
+  // After the last of them, the focus wraps around to the first. A focus changes nothing, and the browser scrolls the
+  // Focused control into view by itself.
   const next = matches.find((_control, index) => index > focusedIndex) ?? first;
   next.element.focus();
-  return next;
+  return { control: next, outcome: 'focused' };
 }
 
 /**
@@ -77,6 +109,24 @@ export function activateAccessKey(params: ActivateAccessKeyParams): AssignedAcce
  */
 export function activateControl(control: AccessKeyControl): void {
   ACTIONS[control.kind](control.element);
+}
+
+/**
+ * Scrolls a control into view and flashes the background around it, its settings row when it has one, so the eye
+ * finds it.
+ *
+ * @param element - The control.
+ */
+export function revealControl(element: HTMLElement): void {
+  element.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+  const flashEl = element.closest<HTMLElement>('.setting-item') ?? element;
+  flashEl.classList.remove(FLASH_CLASS);
+  // Reading the layout restarts the animation when the same control is flashed twice in a row.
+  flashEl.getBoundingClientRect();
+  flashEl.classList.add(FLASH_CLASS);
+  element.win.setTimeout(() => {
+    flashEl.classList.remove(FLASH_CLASS);
+  }, FLASH_DURATION_IN_MILLISECONDS);
 }
 
 function clickElement(element: HTMLElement): void {

@@ -26,3 +26,23 @@
   text-decoration: underline;
   top: var(--access-keys-hint-top);
 }
+
+/*
+ * The flash around a control an access key scrolled into view instead of using, because it was out of view: its
+ * settings row, or the control itself. It fades out, so the next press acts on a control the eye has just found.
+ */
+.access-keys-flash {
+  animation: access-keys-flash 1s ease-out;
+}
+
+@keyframes access-keys-flash {
+  from {
+    background-color: var(--text-highlight-bg);
+    box-shadow: 0 0 0 2px var(--interactive-accent);
+  }
+
+  to {
+    background-color: transparent;
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
