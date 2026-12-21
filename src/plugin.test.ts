@@ -59,10 +59,31 @@ describe('AccessKeys', () => {
       // Nor does it give a box, which the out-of-view check needs.
       button.getBoundingClientRect = (): DOMRect => DOMRect.fromRect({ height: 20, width: 40, x: 10, y: 10 });
     }
+    // Nor a hit test, which the check for a covered control needs.
+    document.elementFromPoint = (): Element | null => button;
     const onClick = vi.fn();
     button?.addEventListener('click', onClick);
     window.dispatchEvent(new KeyboardEvent('keydown', { altKey: true, cancelable: true, code: 'KeyO', key: 'o' }));
     expect(onClick).toHaveBeenCalledOnce();
+    document.body.replaceChildren();
+  });
+
+  it('leaves the access key of a button something covers to Obsidian', () => {
+    setBodyHtml('<div class="modal-container"><div class="modal"><button>OK</button></div></div><div class="notice">Saved</div>');
+    const button = document.querySelector('button');
+    if (button === null) {
+      throw new Error('No button.');
+    }
+    button.isShown = (): boolean => true;
+    button.getBoundingClientRect = (): DOMRect => DOMRect.fromRect({ height: 20, width: 40, x: 10, y: 10 });
+    document.elementFromPoint = (): Element | null => document.querySelector('.notice');
+    const onClick = vi.fn();
+    button.addEventListener('click', onClick);
+    const $event = new KeyboardEvent('keydown', { altKey: true, cancelable: true, code: 'KeyO', key: 'o' });
+    window.dispatchEvent($event);
+    expect(onClick).not.toHaveBeenCalled();
+    expect($event.defaultPrevented).toBe(false);
+    Reflect.deleteProperty(document, 'elementFromPoint');
     document.body.replaceChildren();
   });
 

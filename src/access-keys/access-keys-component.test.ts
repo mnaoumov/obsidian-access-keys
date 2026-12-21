@@ -19,6 +19,7 @@ import { AccessKeysComponent } from './access-keys-component.ts';
 interface Setup {
   readonly bake: ReturnType<typeof vi.fn>;
   readonly component: AccessKeysComponent;
+  readonly hidden: Set<HTMLElement>;
   readonly outOfView: Set<HTMLElement>;
   readonly settings: PluginSettings;
   readonly showNotice: ReturnType<typeof vi.fn>;
@@ -38,6 +39,7 @@ function createSetup(isMacOS = false): Setup {
   const bake = vi.spyOn(hotkeyManager, 'bake');
   app.hotkeyManager = hotkeyManager;
   const settings = new PluginSettings();
+  const hidden = new Set<HTMLElement>();
   const outOfView = new Set<HTMLElement>();
   const showNotice = vi.fn();
   const component = new AccessKeysComponent({
@@ -45,11 +47,11 @@ function createSetup(isMacOS = false): Setup {
     getSettings: (): PluginSettings => settings,
     isInView: (element): boolean => !outOfView.has(element),
     isMacOS,
-    isVisible: (): boolean => true,
+    isVisible: (element): boolean => !hidden.has(element),
     showNotice
   });
   component.load();
-  return { bake, component, outOfView, settings, showNotice };
+  return { bake, component, hidden, outOfView, settings, showNotice };
 }
 
 function hintCount(): number {
@@ -136,6 +138,25 @@ describe('AccessKeysComponent', () => {
 
     setup.component.getAssignedControls(scope);
     expect(setup.bake).toHaveBeenCalledOnce();
+  });
+
+  it('gives a control the user cannot see no hint and no letter, and leaves its key to Obsidian', () => {
+    setBodyHtml('<div class="workspace-leaf mod-active"><button id="back">Back</button><button id="more">More options</button></div>');
+    const more = document.querySelector<HTMLElement>('#more');
+    if (more === null) {
+      throw new Error('No More options button.');
+    }
+    setup.hidden.add(more);
+    const onClick = vi.fn();
+    more.addEventListener('click', onClick);
+
+    press({ altKey: true, code: 'AltLeft', key: 'Alt' });
+    expect([...document.querySelectorAll('.access-keys-hint')].map((hint) => hint.textContent)).toStrictEqual(['B']);
+    press({ code: 'AltLeft', key: 'Alt' }, 'keyup');
+
+    const $event = press({ altKey: true, code: 'KeyO', key: 'o' });
+    expect(onClick).not.toHaveBeenCalled();
+    expect($event.defaultPrevented).toBe(false);
   });
 
   it('honours the reserved keys', () => {

@@ -62,7 +62,7 @@ More: [Workspace](https://mnaoumov.dev/obsidian-access-keys/guides/workspace/)
 
 ### How letters are chosen
 
-Each control takes its author's `accesskey` attribute, else the first free letter of its label, a later word's first letter, any letter, then a digit. Letters are read from the key's position, so they work with any keyboard layout, and a dialog gets the same letters every time it opens. A letter whose control is scrolled out of view only scrolls it into view, with a notice, so nothing changes unseen; the same letter again acts on it.
+Each control takes its author's `accesskey` attribute, else the first free letter of its label, a later word's first letter, any letter, then a digit. Letters are read from the key's position, so they work with any keyboard layout, and a dialog gets the same letters every time it opens, while a control covered by a notice or hidden by its style gets none. A letter whose control is scrolled out of view only scrolls it into view, with a notice, so nothing changes unseen; the same letter again acts on it.
 
 More: [How letters are chosen](https://mnaoumov.dev/obsidian-access-keys/guides/how-letters-are-chosen/)
 
