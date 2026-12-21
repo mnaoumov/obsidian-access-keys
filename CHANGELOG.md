@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 1.1.0
+
+This release has 3 new features, 2 fixes and 2 documentation changes. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- scroll a control out of view into view instead of changing it unseen
+- keep a release of Alt after the hints from the native menu bar
+- **settings:** link the update notice straight to the repository changelog
+
+### Fixed
+
+- give a control the user cannot see no access key
+- draw the hints and act in Settings opened in its own window
+
+### Documentation
+
+- record the live check of a lone Alt release in the native frame
+- **agents:** note that the CI release writes its notes from the commit subjects
+
 ## 1.0.1
 
 This release has 1 fix and 7 documentation changes. 9 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
