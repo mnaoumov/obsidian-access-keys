@@ -1,7 +1,7 @@
 {
   "author": "mnaoumov",
   "authorUrl": "https://github.com/mnaoumov/",
-  "description": "Activates buttons, toggles, dropdowns and fields with Alt+letter access keys, in modals, menus and the workspace.",
+  "description": "Adds the keyboard access keys desktop dialogs have always had: hold Alt and press a control's letter.",
   "fundingUrl": "https://www.buymeacoffee.com/mnaoumov",
   "id": "access-keys",
   "isDesktopOnly": true,
