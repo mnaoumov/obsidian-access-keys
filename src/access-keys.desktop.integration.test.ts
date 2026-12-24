@@ -190,7 +190,7 @@ describe('access keys', () => {
     expect(focused.pickerResult).toBe('opened');
   });
 
-  it('draws one hint per Settings toggle, and the drawn letter flips that toggle', async () => {
+  it('draws one hint per Settings toggle in view, and the drawn letter flips that toggle', async () => {
     await evalInObsidian({
       callback({ app, pluginId }): void {
         app.setting.open();
@@ -624,7 +624,13 @@ function readScrolledModalStateInObsidian(): ScrolledModalState {
  */
 function readSettingsTogglesInObsidian(): SettingsToggleRow[] {
   const hintEls = [...activeDocument.body.querySelectorAll<HTMLElement>(':scope > .access-keys-hints > .access-keys-hint')];
-  return [...activeDocument.body.querySelectorAll<HTMLElement>(':scope > .modal-container .vertical-tab-content .setting-item.mod-toggle')].map((rowEl) => {
+  const tabRect = activeDocument.body.querySelector<HTMLElement>(':scope > .modal-container .vertical-tab-content')?.getBoundingClientRect();
+  // The tab is longer than its window, and a toggle scrolled out of view keeps its letter but gets no hint.
+  const rowEls = [...activeDocument.body.querySelectorAll<HTMLElement>(':scope > .modal-container .vertical-tab-content .setting-item.mod-toggle')].filter((rowEl) => {
+    const rect = rowEl.querySelector<HTMLElement>('.checkbox-container')?.getBoundingClientRect();
+    return rect !== undefined && tabRect !== undefined && rect.top < tabRect.bottom && rect.bottom > tabRect.top;
+  });
+  return rowEls.map((rowEl) => {
     const toggleEl = rowEl.querySelector<HTMLElement>('.checkbox-container');
     const rect = toggleEl?.getBoundingClientRect();
     const hints = rect
