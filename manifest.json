@@ -5,7 +5,7 @@
   "fundingUrl": "https://www.buymeacoffee.com/mnaoumov",
   "id": "access-keys",
   "isDesktopOnly": true,
-  "minAppVersion": "1.15.1",
+  "minAppVersion": "1.16.2",
   "name": "Access Keys",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }
