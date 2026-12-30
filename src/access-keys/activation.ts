@@ -3,6 +3,8 @@ import type {
   AccessKeyControlKind
 } from './controls.ts';
 
+import { isHtmlTag } from './html-tag.ts';
+
 const ACTIONS: Record<AccessKeyControlKind, (element: HTMLElement) => void> = {
   button: clickElement,
   checkbox: clickElement,
@@ -140,14 +142,14 @@ function focusElement(element: HTMLElement): void {
 
 function focusText(element: HTMLElement): void {
   element.focus();
-  if (element.instanceOf(HTMLInputElement) || element.instanceOf(HTMLTextAreaElement)) {
+  if (isHtmlTag(element, 'input') || isHtmlTag(element, 'textarea')) {
     element.select();
   }
 }
 
 function openDropdown(element: HTMLElement): void {
   element.focus();
-  if (!element.instanceOf(HTMLSelectElement) || typeof element.showPicker !== 'function') {
+  if (!isHtmlTag(element, 'select') || typeof element.showPicker !== 'function') {
     return;
   }
   try {
