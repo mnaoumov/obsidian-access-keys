@@ -1,3 +1,4 @@
+import { isHtmlTag } from './html-tag.ts';
 import { normalizeAccessKey } from './letter-assignment.ts';
 
 /**
@@ -91,7 +92,7 @@ export function getControlLabel(element: HTMLElement): string {
     element.textContent,
     element.getAttribute('placeholder'),
     element.getAttribute('title'),
-    element.instanceOf(HTMLInputElement) && BUTTON_INPUT_TYPES.has(element.type) ? element.value : null
+    isHtmlTag(element, 'input') && BUTTON_INPUT_TYPES.has(element.type) ? element.value : null
   ];
   return candidates.map((candidate) => (candidate ?? '').trim()).find((candidate) => candidate !== '') ?? '';
 }
@@ -100,13 +101,13 @@ function getControlKind(element: HTMLElement): AccessKeyControlKind | null {
   if (element.classList.contains('checkbox-container')) {
     return 'toggle';
   }
-  if (element.instanceOf(HTMLSelectElement)) {
+  if (isHtmlTag(element, 'select')) {
     return 'dropdown';
   }
-  if (element.instanceOf(HTMLTextAreaElement)) {
+  if (isHtmlTag(element, 'textarea')) {
     return 'text';
   }
-  if (element.instanceOf(HTMLInputElement)) {
+  if (isHtmlTag(element, 'input')) {
     return getInputKind(element.type);
   }
   return 'button';
@@ -141,6 +142,6 @@ function isExcluded(element: HTMLElement): boolean {
  * @returns Whether to skip it.
  */
 function isOutOfTabOrder(element: HTMLElement): boolean {
-  const isField = element.instanceOf(HTMLInputElement) || element.instanceOf(HTMLSelectElement) || element.instanceOf(HTMLTextAreaElement);
+  const isField = isHtmlTag(element, 'input') || isHtmlTag(element, 'select') || isHtmlTag(element, 'textarea');
   return isField && (element.tabIndex < 0 || element.closest('.checkbox-container') !== null);
 }

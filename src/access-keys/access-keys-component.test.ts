@@ -1,5 +1,4 @@
 import type { HotkeyManager } from '@obsidian-typings/obsidian-public-latest';
-import type { App as AppOriginal } from 'obsidian';
 
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
 import { App } from 'obsidian-test-mocks/obsidian';
@@ -28,7 +27,7 @@ interface Setup {
 let setup: Setup;
 
 function createSetup(isMacOS = false): Setup {
-  const app: AppOriginal = App.createConfigured__().asOriginalType__();
+  const app = App.createConfigured__().asOriginalType__();
   const hotkeyManager = strictProxy<HotkeyManager>({
     bake(): void {
       hotkeyManager.baked = true;
@@ -241,7 +240,7 @@ describe('AccessKeysComponent', () => {
   it('acts in the window a relayed key was pressed in, when that window has no listener of its own', () => {
     setBodyHtml('<div class="modal-container"><div class="modal"><button id="main">Main</button></div></div>');
     // The document of the other window. One with no window of its own stands in for it: an iframe's elements would
-    // Fail the main window's `instanceof` checks, which Obsidian's `instanceOf` passes across windows.
+    // Fail the `instanceof` checks of the main window.
     const otherDoc = new DOMParser().parseFromString('<div class="modal-container"><div class="modal"><button id="ok">OK</button></div></div>', 'text/html');
     const onOtherClick = vi.fn();
     const onMainClick = vi.fn();
