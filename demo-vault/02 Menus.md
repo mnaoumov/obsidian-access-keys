@@ -2,7 +2,7 @@
 
 An open menu, such as a file's right-click menu, gets letters on its items. A menu opened from a modal sits on top of it, so while it is open the letters belong to the menu.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open a sample menu
 ---

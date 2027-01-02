@@ -4,7 +4,7 @@ A modal is where access keys help most: a dialog full of controls you would othe
 
 ## Every kind of control
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open the demo form
 ---
@@ -29,7 +29,7 @@ When two controls end up with the same letter (only an author's explicit `access
 
 The Settings window is a modal too, so every toggle and dropdown in it has a letter.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open the Access Keys settings
 ---

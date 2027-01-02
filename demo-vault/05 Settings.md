@@ -26,7 +26,7 @@ Find them in Obsidian under **Settings → Community plugins → `Access Keys`**
 
 The changes apply live, with no reload.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Turn the hints off
 ---
@@ -35,7 +35,7 @@ await require('/demoSetup.ts').setSettings(app, { shouldShowHints: false });
 
 Manual equivalent: turn off **Show hints** in the settings tab.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Reserve the native menu bar's letters
 ---
@@ -46,7 +46,7 @@ Manual equivalent: type `fevwh` into **Reserved keys**.
 
 When you are done, put everything back:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Reset every setting to its default
 ---
