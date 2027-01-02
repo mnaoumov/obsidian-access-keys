@@ -10,7 +10,7 @@ This covers every command's hotkey, the ones Obsidian ships with and the ones yo
 
 ## Try it
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Focus the file explorer
 ---
